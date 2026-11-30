@@ -41,30 +41,28 @@ public class SecurityConfig {
                         // inesperado chegava ao navegador como 401.
                         .requestMatchers("/error").permitAll()
 
-                        // Saúde do serviço (Render e ping externo).
+                        // Saúde do serviço (Health Check da Render e ping externo).
                         .requestMatchers(HttpMethod.GET, "/api/status").permitAll()
 
-                        // Cadastro público: não exige JWT prévio.
-                        .requestMatchers(HttpMethod.POST, "/api/usuarios").permitAll()
+                        // Conta sem login: cadastro, confirmação de e-mail, recuperação
+                        // de senha e o próprio login.
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/usuarios",
+                                "/api/usuarios/verificar-email",
+                                "/api/usuarios/reenviar-verificacao",
+                                "/api/usuarios/recuperar-senha",
+                                "/api/usuarios/redefinir-senha",
+                                "/api/auth/login"
+                        ).permitAll()
 
-                        .requestMatchers(HttpMethod.POST, "/api/usuarios/recuperar-senha").permitAll()
-
-                        .requestMatchers(HttpMethod.POST, "/api/usuarios/verificar-email").permitAll()
-
-                        .requestMatchers(HttpMethod.POST, "/api/usuarios/reenviar-verificacao").permitAll()
-
-                        .requestMatchers(HttpMethod.POST, "/api/usuarios/redefinir-senha").permitAll()
-
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
-
-                        .requestMatchers(HttpMethod.GET, "/api/rotas/consulta").permitAll()
-
-                        .requestMatchers(HttpMethod.GET, "/api/rotas/areas").permitAll()
-
-                        .requestMatchers(HttpMethod.GET, "/api/notificacoes/push/public-key").permitAll()
-
-                        // Página pública "Quem somos" e as fotos dela.
-                        .requestMatchers(HttpMethod.GET, "/api/institucional", "/api/institucional/imagens/*").permitAll()
+                        // Consulta pública da coleta, chave do Web Push e página "Quem somos".
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/rotas/consulta",
+                                "/api/rotas/areas",
+                                "/api/notificacoes/push/public-key",
+                                "/api/institucional",
+                                "/api/institucional/imagens/*"
+                        ).permitAll()
 
                         // Painel admin: o perfil é conferido aqui, antes de ler e validar
                         // o corpo do pedido. Assim um usuário comum recebe 403 mesmo
@@ -72,6 +70,7 @@ public class SecurityConfig {
                         // continua como segunda barreira).
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
+                        // Todo o resto exige login.
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exception -> exception

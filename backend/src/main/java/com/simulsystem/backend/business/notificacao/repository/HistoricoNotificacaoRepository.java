@@ -23,9 +23,9 @@ public interface HistoricoNotificacaoRepository
             CanalNotificacao canal
     );
 
-    /** Últimos lembretes do usuário, com a rota (para a cópia dos dados). */
+    /** Todos os lembretes do usuário, do mais recente ao mais antigo, com a rota (cópia dos dados, LGPD). */
     @EntityGraph(attributePaths = "rota")
-    List<HistoricoNotificacao> findTop200ByUsuarioIdOrderByDataHoraColetaDesc(Long usuarioId);
+    List<HistoricoNotificacao> findByUsuarioIdOrderByDataHoraColetaDesc(Long usuarioId);
 
     /** Apaga o histórico do usuário (exclusão da conta). */
     void deleteByUsuarioId(Long usuarioId);
@@ -46,5 +46,23 @@ public interface HistoricoNotificacaoRepository
             @Param("status") StatusNotificacao status,
             @Param("referencia") LocalDateTime referencia,
             @Param("limiteTentativas") Integer limiteTentativas
+    );
+
+    /**
+     * Reservas que ficaram PENDENTE (o processo caiu entre reservar e enviar).
+     * Só as criadas até o limite informado, para não pegar um envio em andamento.
+     */
+    @Query("""
+            SELECT h
+            FROM HistoricoNotificacao h
+            JOIN FETCH h.usuario u
+            JOIN FETCH h.rota r
+            WHERE h.status = :status
+              AND h.dataCriacao <= :criadoAte
+            ORDER BY h.dataCriacao ASC, h.id ASC
+            """)
+    List<HistoricoNotificacao> buscarPendentesAbandonados(
+            @Param("status") StatusNotificacao status,
+            @Param("criadoAte") LocalDateTime criadoAte
     );
 }

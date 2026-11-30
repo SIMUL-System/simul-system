@@ -52,13 +52,15 @@ public class ProcessamentoRetryNotificacaoServiceImpl implements ProcessamentoRe
 
     /**
      * Reenvia pelo mesmo canal da falha original. Se o usuário desligou o canal,
-     * trocou de rota ou a rota foi desativada, o reenvio é cancelado.
+     * trocou de rota, a rota foi desativada ou o canal deixou de existir no
+     * servidor (Web Push sem chaves VAPID), o reenvio é cancelado.
      */
     private void processarHistorico(HistoricoNotificacao historico, LocalDateTime referencia) {
         validarHistorico(historico);
 
-        boolean podeReceber = preferenciaNotificacaoService.podeReceber(
-                historico.getUsuario().getId(), historico.getRota().getId(), historico.getCanal());
+        boolean podeReceber = envioNotificacaoService.canalDisponivel(historico.getCanal())
+                && preferenciaNotificacaoService.podeReceber(
+                        historico.getUsuario().getId(), historico.getRota().getId(), historico.getCanal());
 
         if (!podeReceber) {
             historicoNotificacaoService.marcarComoCancelado(historico.getId());

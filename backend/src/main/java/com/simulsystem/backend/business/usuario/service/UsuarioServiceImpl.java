@@ -11,9 +11,11 @@ import com.simulsystem.backend.business.usuario.validation.UsuarioValidation;
 import com.simulsystem.backend.core.exception.CredenciaisInvalidasException;
 import com.simulsystem.backend.core.exception.EmailNaoVerificadoException;
 import com.simulsystem.backend.core.exception.EnvioEmailException;
+import com.simulsystem.backend.core.exception.MuitasTentativasException;
 import com.simulsystem.backend.core.exception.UsuarioNaoEncontradoException;
 import com.simulsystem.backend.core.security.CriptografiaDados;
 import com.simulsystem.backend.core.security.JwtService;
+import com.simulsystem.backend.core.security.LimiteTentativas;
 import com.simulsystem.backend.core.util.Textos;
 
 import org.slf4j.Logger;
@@ -25,6 +27,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 /** Implementação de UsuarioService. */
@@ -32,6 +35,10 @@ import java.time.LocalDateTime;
 public class UsuarioServiceImpl implements UsuarioService {
 
     private static final Logger LOG = LoggerFactory.getLogger(UsuarioServiceImpl.class);
+
+    /** Senhas erradas seguidas permitidas por conta antes do bloqueio temporário. */
+    private static final int MAXIMO_FALHAS_LOGIN = 5;
+    private static final Duration JANELA_FALHAS_LOGIN = Duration.ofMinutes(15);
 
     private final UsuarioRepository usuarioRepository;
     private final UsuarioMapper usuarioMapper;
@@ -41,6 +48,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final JwtService jwtService;
     private final VerificacaoEmailService verificacaoEmailService;
     private final CriptografiaDados criptografia;
+    private final LimiteTentativas limiteTentativas;
 
     public UsuarioServiceImpl(
             UsuarioRepository usuarioRepository,
@@ -50,7 +58,8 @@ public class UsuarioServiceImpl implements UsuarioService {
             AuthenticationManager authenticationManager,
             JwtService jwtService,
             VerificacaoEmailService verificacaoEmailService,
-            CriptografiaDados criptografia
+            CriptografiaDados criptografia,
+            LimiteTentativas limiteTentativas
     ) {
         this.usuarioRepository = usuarioRepository;
         this.usuarioMapper = usuarioMapper;
@@ -60,6 +69,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         this.jwtService = jwtService;
         this.verificacaoEmailService = verificacaoEmailService;
         this.criptografia = criptografia;
+        this.limiteTentativas = limiteTentativas;
     }
 
     @Override
@@ -67,6 +77,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         String emailNormalizado = Textos.normalizarEmail(requestDTO.email());
 
         usuarioValidation.validarEmailNaoCadastrado(emailNormalizado);
+        usuarioValidation.validarTamanhoSenha(requestDTO.senha());
 
         Usuario usuario = usuarioMapper.toEntity(requestDTO);
 
@@ -95,9 +106,27 @@ public class UsuarioServiceImpl implements UsuarioService {
         return usuarioMapper.toResponseDTO(usuarioSalvo);
     }
 
+    /**
+     * Login por e-mail e senha. Depois de 5 senhas erradas em 15 minutos, a
+     * conta fica bloqueada para login até a janela passar (429), o que impede
+     * testar senhas em sequência. Um login certo zera a contagem.
+     */
     @Override
     public LoginResponseDTO autenticar(LoginRequestDTO requestDTO) {
         String emailNormalizado = Textos.normalizarEmail(requestDTO.email());
+        String chaveTentativas = "login:" + criptografia.indiceEmail(emailNormalizado);
+
+        if (limiteTentativas.bloqueado(chaveTentativas, MAXIMO_FALHAS_LOGIN, JANELA_FALHAS_LOGIN)) {
+            throw new MuitasTentativasException(
+                    "Muitas tentativas de login com este e-mail. Aguarde 15 minutos ou use \"Esqueci minha senha\"."
+            );
+        }
+
+        // Senha acima de 72 bytes nunca é válida (o BCrypt recusaria com erro).
+        if (!UsuarioValidation.senhaCabeNoBcrypt(requestDTO.senha())) {
+            limiteTentativas.registrar(chaveTentativas, JANELA_FALHAS_LOGIN);
+            throw new CredenciaisInvalidasException("E-mail ou senha inválidos.");
+        }
 
         try {
             Authentication authentication = authenticationManager.authenticate(
@@ -110,6 +139,8 @@ public class UsuarioServiceImpl implements UsuarioService {
                             new CredenciaisInvalidasException("E-mail ou senha inválidos.")
                     );
 
+            limiteTentativas.limpar(chaveTentativas);
+
             if (!Boolean.TRUE.equals(usuario.getEmailVerificado())) {
                 throw new EmailNaoVerificadoException("Confirme seu e-mail antes de entrar.");
             }
@@ -118,6 +149,7 @@ public class UsuarioServiceImpl implements UsuarioService {
 
             return new LoginResponseDTO(token, "Bearer");
         } catch (AuthenticationException exception) {
+            limiteTentativas.registrar(chaveTentativas, JANELA_FALHAS_LOGIN);
             throw new CredenciaisInvalidasException("E-mail ou senha inválidos.");
         }
     }

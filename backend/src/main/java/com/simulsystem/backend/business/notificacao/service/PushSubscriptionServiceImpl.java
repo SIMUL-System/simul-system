@@ -33,6 +33,8 @@ public class PushSubscriptionServiceImpl implements PushSubscriptionService {
     @Override
     @Transactional
     public PushSubscriptionResponseDTO salvar(Usuario usuario, PushSubscriptionRequestDTO requestDTO) {
+        pushSubscriptionValidation.validarEndpoint(requestDTO.endpoint());
+
         PushSubscription inscricao = pushSubscriptionValidation
                 .buscarInscricaoDoUsuario(requestDTO.endpoint(), usuario.getId())
                 .map(existente -> {

@@ -36,6 +36,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -125,6 +126,15 @@ class PrivacidadeServiceImplTest {
     }
 
     @Test
+    void naoDeveExcluirComSenhaAcimaDe72BytesNemChamarOBcrypt() {
+        // 40 caracteres acentuados = 80 bytes em UTF-8.
+        assertThrows(SenhaIncorretaException.class, () -> service.excluirConta(EMAIL, "é".repeat(40)));
+
+        verifyNoInteractions(passwordEncoder);
+        verify(usuarioRepository, never()).delete(any());
+    }
+
+    @Test
     void naoDeveExcluirContaDeAdministrador() {
         usuario.setPerfil(PerfilUsuario.ADMIN);
 
@@ -137,7 +147,7 @@ class PrivacidadeServiceImplTest {
     void deveExportarOsDadosDaConta() {
         when(preferenciaRepository.findByUsuarioId(5L)).thenReturn(Optional.empty());
         when(pushSubscriptionRepository.findByUsuarioId(5L)).thenReturn(List.of());
-        when(historicoRepository.findTop200ByUsuarioIdOrderByDataHoraColetaDesc(5L)).thenReturn(List.of());
+        when(historicoRepository.findByUsuarioIdOrderByDataHoraColetaDesc(5L)).thenReturn(List.of());
 
         MeusDadosResponseDTO dados = service.exportarDados(EMAIL);
 

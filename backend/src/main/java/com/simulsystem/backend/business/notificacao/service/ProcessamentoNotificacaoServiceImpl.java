@@ -46,7 +46,9 @@ public class ProcessamentoNotificacaoServiceImpl implements ProcessamentoNotific
             processarCanal(preferencia, dataHoraColeta, referencia, CanalNotificacao.EMAIL);
         }
 
-        if (Boolean.TRUE.equals(preferencia.getWebPushAtivo())) {
+        // Sem as chaves VAPID no servidor, o canal do navegador é ignorado (o e-mail segue).
+        if (Boolean.TRUE.equals(preferencia.getWebPushAtivo())
+                && envioNotificacaoService.canalDisponivel(CanalNotificacao.WEB_PUSH)) {
             processarCanal(preferencia, dataHoraColeta, referencia, CanalNotificacao.WEB_PUSH);
         }
     }

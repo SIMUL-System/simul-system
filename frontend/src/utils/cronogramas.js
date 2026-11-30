@@ -58,7 +58,7 @@ export function horaParaApi(horario) {
 }
 
 /** Coleta que começa das 18h às 5h59 é tratada como noturna. */
-export function ehNoturno(horarioInicio) {
+function ehNoturno(horarioInicio) {
   const hora = Number(horaCurta(horarioInicio).slice(0, 2))
   return hora >= 18 || hora < 6
 }

@@ -21,12 +21,15 @@ class MensagemLembreteTest {
 
     private static final LocalDateTime QUARTA_18H = LocalDateTime.of(2026, 11, 25, 18, 0);
 
-    private final MensagemLembrete mensagem = new MensagemLembrete();
+    private final MensagemLembrete mensagem = new MensagemLembrete(Mockito.mock(CronogramaService.class));
 
     @Test
     void deveMontarTextoComNomeRotaEDataDaColeta() {
-        String texto = mensagem.texto(
-                "Ana", "Senador Canedo - Diurna (seg, qua e sex)", LocalDateTime.of(2026, 11, 25, 6, 0));
+        Rota rota = new Rota();
+        rota.setNome("Senador Canedo - Diurna (seg, qua e sex)");
+        rota.setTipoColeta(TipoColeta.SELETIVA);
+
+        String texto = mensagem.texto("Ana", rota, LocalDateTime.of(2026, 11, 25, 6, 0));
 
         assertEquals(
                 "Olá, Ana! A coleta seletiva da rota Senador Canedo - Diurna (seg, qua e sex) "

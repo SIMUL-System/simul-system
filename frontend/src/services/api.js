@@ -176,4 +176,4 @@ function urlDaApi(path) {
   return `${API_URL}${path}`
 }
 
-export { EVENTO_SESSAO_EXPIRADA, inscreverServidorLento, ApiError, apiRequest, urlDaApi }
+export { EVENTO_SESSAO_EXPIRADA, inscreverServidorLento, apiRequest, urlDaApi }

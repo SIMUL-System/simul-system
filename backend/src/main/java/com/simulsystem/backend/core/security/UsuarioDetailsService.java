@@ -25,10 +25,10 @@ public class UsuarioDetailsService
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         Usuario usuario = usuarioRepository
-                        .findByEmailHash(criptografia.indiceEmail(email))
-                        .orElseThrow(() ->
-                                new UsernameNotFoundException("Usuário não encontrado.")
-                        );
+                .findByEmailHash(criptografia.indiceEmail(email))
+                .orElseThrow(() ->
+                        new UsernameNotFoundException("Usuário não encontrado.")
+                );
 
         return User
                 .withUsername(usuario.getEmail())

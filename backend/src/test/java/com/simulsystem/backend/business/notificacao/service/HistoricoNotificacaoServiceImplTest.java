@@ -209,6 +209,19 @@ class HistoricoNotificacaoServiceImplTest {
     }
 
     @Test
+    void deveIncluirReservaPendenteAbandonadaNoReenvio() {
+        HistoricoNotificacao abandonado = criarHistoricoPendente();
+
+        when(repository.buscarPendentesAbandonados(StatusNotificacao.PENDENTE, referencia.minusMinutes(10)))
+                .thenReturn(List.of(abandonado));
+
+        List<HistoricoNotificacao> resultado = service.buscarFalhasElegiveisParaRetry(referencia);
+
+        assertEquals(1, resultado.size());
+        assertSame(abandonado, resultado.getFirst());
+    }
+
+    @Test
     void deveRejeitarReferenciaNulaAoBuscarRetries() {
         assertThrows(IllegalArgumentException.class, () -> service.buscarFalhasElegiveisParaRetry(null));
 

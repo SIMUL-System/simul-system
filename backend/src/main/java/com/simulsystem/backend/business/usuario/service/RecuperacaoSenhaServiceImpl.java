@@ -9,21 +9,32 @@ import com.simulsystem.backend.business.usuario.repository.TokenRecuperacaoSenha
 import com.simulsystem.backend.business.usuario.repository.UsuarioRepository;
 import com.simulsystem.backend.business.usuario.validation.UsuarioValidation;
 import com.simulsystem.backend.core.config.LinkFrontend;
+import com.simulsystem.backend.core.exception.EnvioEmailException;
 import com.simulsystem.backend.core.security.CriptografiaDados;
+import com.simulsystem.backend.core.security.LimiteTentativas;
 import com.simulsystem.backend.core.security.TokenSeguro;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
 /** Implementação de RecuperacaoSenhaService. */
 @Service
 public class RecuperacaoSenhaServiceImpl implements RecuperacaoSenhaService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RecuperacaoSenhaServiceImpl.class);
+
+    /** Pedidos de recuperação por e-mail: evita encher a caixa de alguém e gastar a cota do provedor. */
+    private static final int MAXIMO_PEDIDOS = 3;
+    private static final Duration JANELA_PEDIDOS = Duration.ofHours(1);
 
     private final TokenRecuperacaoSenhaRepository tokenRepository;
     private final UsuarioRepository usuarioRepository;
@@ -35,6 +46,7 @@ public class RecuperacaoSenhaServiceImpl implements RecuperacaoSenhaService {
     private final Clock clock;
     private final long expiracaoMinutos;
     private final CriptografiaDados criptografia;
+    private final LimiteTentativas limiteTentativas;
 
     public RecuperacaoSenhaServiceImpl(
             TokenRecuperacaoSenhaRepository tokenRepository,
@@ -46,8 +58,10 @@ public class RecuperacaoSenhaServiceImpl implements RecuperacaoSenhaService {
             LinkFrontend linkFrontend,
             Clock clock,
             @Value("${simul.password-recovery.expiration-minutes:60}") long expiracaoMinutos,
-            CriptografiaDados criptografia) {
+            CriptografiaDados criptografia,
+            LimiteTentativas limiteTentativas) {
         this.criptografia = criptografia;
+        this.limiteTentativas = limiteTentativas;
         this.tokenRepository = tokenRepository;
         this.usuarioRepository = usuarioRepository;
         this.usuarioValidation = usuarioValidation;
@@ -66,7 +80,14 @@ public class RecuperacaoSenhaServiceImpl implements RecuperacaoSenhaService {
             return;
         }
 
-        Optional<Usuario> usuarioOptional = usuarioRepository.findByEmailHash(criptografia.indiceEmail(email));
+        String indiceEmail = criptografia.indiceEmail(email);
+
+        // Acima do limite, não envia nada; a resposta ao cliente continua neutra.
+        if (!limiteTentativas.permitir("recuperacao:" + indiceEmail, MAXIMO_PEDIDOS, JANELA_PEDIDOS)) {
+            return;
+        }
+
+        Optional<Usuario> usuarioOptional = usuarioRepository.findByEmailHash(indiceEmail);
 
         // E-mail inexistente ou conta inativa: não faz nada, e a resposta ao cliente continua neutra.
         if (usuarioOptional.isEmpty() || !Boolean.TRUE.equals(usuarioOptional.get().getAtivo())) {
@@ -89,8 +110,14 @@ public class RecuperacaoSenhaServiceImpl implements RecuperacaoSenhaService {
 
         String link = linkFrontend.para("/redefinir-senha?token=" + token);
 
-        emailNotificacaoStrategy.enviar(
-                usuario.getEmail(), "Recuperação de senha do SIMUL", criarMensagem(usuario, link));
+        // Uma falha do provedor não pode virar erro só para e-mails cadastrados:
+        // isso revelaria quais contas existem. Fica registrada no log.
+        try {
+            emailNotificacaoStrategy.enviar(
+                    usuario.getEmail(), "Recuperação de senha do SIMUL", criarMensagem(usuario, link));
+        } catch (EnvioEmailException exception) {
+            LOG.warn("E-mail de recuperação da conta {} não foi enviado.", usuario.getId(), exception);
+        }
     }
 
     @Override
@@ -102,6 +129,11 @@ public class RecuperacaoSenhaServiceImpl implements RecuperacaoSenhaService {
 
         if (!usuarioValidation.senhasCoincidem(requestDTO.novaSenha(), requestDTO.confirmacaoSenha())) {
             return new RecuperacaoSenhaResponseDTO(false, "A nova senha e a confirmação não coincidem.");
+        }
+
+        if (!UsuarioValidation.senhaCabeNoBcrypt(requestDTO.novaSenha())) {
+            return new RecuperacaoSenhaResponseDTO(false,
+                    "A nova senha é longa demais. Acentos e símbolos ocupam mais espaço: use uma senha menor.");
         }
 
         Optional<TokenRecuperacaoSenha> tokenOptional =

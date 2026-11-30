@@ -12,6 +12,7 @@ import {
   ativarWebPush,
   desativarWebPush,
   obterSubscriptionAtual,
+  webPushDisponivelNoServidor,
   webPushSuportado,
 } from '../services/webPushService'
 
@@ -49,6 +50,8 @@ function PreferenciasPage() {
   const [navegadorInscrito, setNavegadorInscrito] = useState(false)
   const [alterandoWebPush, setAlterandoWebPush] = useState(false)
   const [webPushDisponivel, setWebPushDisponivel] = useState(true)
+  // Motivo de o canal do navegador estar indisponível: 'navegador' ou 'servidor'.
+  const [motivoSemWebPush, setMotivoSemWebPush] = useState('')
   const [antecedenciaHoras, setAntecedenciaHoras] = useState(3)
   const [mostrarErroAntecedencia, setMostrarErroAntecedencia] = useState(false)
   const [carregando, setCarregando] = useState(true)
@@ -85,10 +88,16 @@ function PreferenciasPage() {
         setAreas(Array.isArray(dadosAreas) ? dadosAreas : [])
 
         const suportado = webPushSuportado()
+        const configuradoNoServidor = suportado ? await webPushDisponivelNoServidor() : false
 
-        setWebPushDisponivel(suportado)
+        if (!componenteAtivo) {
+          return
+        }
 
-        if (suportado) {
+        setWebPushDisponivel(suportado && configuradoNoServidor)
+        setMotivoSemWebPush(!suportado ? 'navegador' : configuradoNoServidor ? '' : 'servidor')
+
+        if (suportado && configuradoNoServidor) {
           const subscription = await obterSubscriptionAtual()
 
           if (!componenteAtivo) {
@@ -251,7 +260,11 @@ function PreferenciasPage() {
     limparMensagens()
 
     if (!webPushDisponivel) {
-      setErro('Este navegador não oferece suporte a Web Push.')
+      setErro(
+        motivoSemWebPush === 'servidor'
+          ? 'As notificações do navegador estão desligadas no servidor no momento.'
+          : 'Este navegador não oferece suporte a Web Push.',
+      )
 
       return
     }
@@ -543,7 +556,9 @@ function PreferenciasPage() {
             rotulo="Notificação no navegador"
             descricao={
               !webPushDisponivel
-                ? 'Este navegador não oferece notificações.'
+                ? motivoSemWebPush === 'servidor'
+                  ? 'As notificações do navegador estão desligadas no servidor. O lembrete por e-mail continua funcionando.'
+                  : 'Este navegador não oferece notificações.'
                 : navegadorInscrito
                   ? 'Este navegador está autorizado a receber avisos.'
                   : 'Autorize este navegador para poder ligar esta opção.'

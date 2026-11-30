@@ -30,9 +30,9 @@ public class AreaAtendidaMapper {
     /** Monta a resposta do admin, indicando se já existe contorno. */
     public AreaAtendidaResponseDTO toResponseDTO(AreaAtendida areaAtendida) {
         boolean possuiGeometria = areaAtendida.getGeometriaGeoJson() != null
-                        && !areaAtendida
-                                .getGeometriaGeoJson()
-                                .isBlank();
+                && !areaAtendida
+                        .getGeometriaGeoJson()
+                        .isBlank();
 
         return new AreaAtendidaResponseDTO(
                 areaAtendida.getId(),

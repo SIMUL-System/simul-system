@@ -1,6 +1,7 @@
 package com.simulsystem.backend.business.notificacao.service;
 
 import com.simulsystem.backend.business.cidade.CidadesDeTeste;
+import com.simulsystem.backend.business.cronograma.service.CronogramaService;
 import com.simulsystem.backend.business.notificacao.model.CanalNotificacao;
 import com.simulsystem.backend.business.notificacao.model.HistoricoNotificacao;
 import com.simulsystem.backend.business.notificacao.model.PreferenciaNotificacao;
@@ -48,7 +49,10 @@ class ProcessamentoNotificacaoServiceImplTest {
                 decisaoNotificacaoService,
                 historicoNotificacaoService,
                 envioNotificacaoService,
-                new MensagemLembrete());
+                new MensagemLembrete(mock(CronogramaService.class)));
+
+        // Os dois canais existem no servidor (o caso sem chaves VAPID tem teste próprio).
+        lenient().when(envioNotificacaoService.canalDisponivel(any())).thenReturn(true);
 
         Usuario usuario = new Usuario();
         usuario.setId(3L);
@@ -337,5 +341,20 @@ class ProcessamentoNotificacaoServiceImplTest {
 
         verify(historicoNotificacaoService)
                 .marcarComoEnviado(50L, segunda0700);
+    }
+
+    @Test
+    void deveIgnorarWebPushQuandoOServidorNaoTemChavesVapid() {
+        preferencia.setEmailAtivo(false);
+        preferencia.setWebPushAtivo(true);
+
+        when(decisaoNotificacaoService.buscarColetaParaLembrete(preferencia, referencia))
+                .thenReturn(Optional.of(coletaDoLembrete));
+        when(envioNotificacaoService.canalDisponivel(CanalNotificacao.WEB_PUSH)).thenReturn(false);
+
+        service.processar(preferencia, referencia);
+
+        verifyNoInteractions(historicoNotificacaoService);
+        verify(envioNotificacaoService, never()).enviar(any(), any(), any(), any());
     }
 }

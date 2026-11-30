@@ -2,6 +2,7 @@ package com.simulsystem.backend.core.exception;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -182,6 +183,26 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConteudoNaoEncontradoException.class)
     public ProblemDetail handleConteudoNaoEncontrado(ConteudoNaoEncontradoException exception) {
         return criar(HttpStatus.NOT_FOUND, "Conteúdo não encontrado", exception.getMessage());
+    }
+
+    /**
+     * Violação de restrição do banco (índice único, chave estrangeira) que
+     * escapou da validação: acontece quando dois pedidos iguais chegam ao
+     * mesmo tempo. Vira 409, sem expor o nome da restrição.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleConflitoDeDados(DataIntegrityViolationException exception) {
+        LOG.warn("Restrição do banco violada: {}", exception.getMostSpecificCause().getMessage());
+
+        return criar(HttpStatus.CONFLICT, "Conflito de dados",
+                "Estes dados entram em conflito com um registro existente. Atualize a página e tente de novo.");
+    }
+
+    /* ---------- 429: muitas tentativas ---------- */
+
+    @ExceptionHandler(MuitasTentativasException.class)
+    public ProblemDetail handleMuitasTentativas(MuitasTentativasException exception) {
+        return criar(HttpStatus.TOO_MANY_REQUESTS, "Muitas tentativas", exception.getMessage());
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

@@ -42,12 +42,13 @@ public interface CronogramaService {
     List<Cronograma> buscarAtivosPorRota(Long rotaId);
 
     /**
-     * Retorna a data e hora informadas (truncadas ao minuto) somente se
-     * a rota tiver uma coleta ativa começando exatamente nesse dia da
-     * semana e horário. Coleta sem horário usa o começo de referência do
-     * turno ({@link com.simulsystem.backend.business.cronograma.model.Turno}).
+     * A primeira coleta ativa da rota cujo início (horário informado ou começo
+     * do turno na cidade) cai no intervalo (inicioExclusivo, fimInclusivo].
+     * Usada pelo lembrete com uma janela de alguns minutos, para que um minuto
+     * não processado (ciclo lento, reinício, deploy) não faça o lembrete se perder.
      */
-    Optional<LocalDateTime> buscarColetaNoHorario(Long rotaId, LocalDateTime dataHora);
+    Optional<LocalDateTime> buscarColetaNoIntervalo(
+            Long rotaId, LocalDateTime inicioExclusivo, LocalDateTime fimInclusivo);
 
     /** A coleta ativa da rota nesse dia e horário (ou turno), para montar o lembrete. */
     Optional<Cronograma> buscarCronogramaDaColeta(Long rotaId, LocalDateTime dataHora);

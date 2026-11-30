@@ -49,7 +49,7 @@ public class CronogramaValidation {
     public void validarCronogramaNaoDuplicadoNaAtualizacao(
             Long cronogramaId, Long rotaId, DiaSemana diaSemana, Turno turno) {
         boolean existe = cronogramaRepository
-                        .existsByRotaIdAndDiaSemanaAndTurnoAndAtivoTrueAndIdNot(rotaId, diaSemana, turno, cronogramaId);
+                .existsByRotaIdAndDiaSemanaAndTurnoAndAtivoTrueAndIdNot(rotaId, diaSemana, turno, cronogramaId);
 
         if (existe) {
             throw new CronogramaJaCadastradoException(
@@ -113,13 +113,13 @@ public class CronogramaValidation {
 
         if (cronogramas.size() != idsUnicos.size()) {
             Set<Long> encontrados = cronogramas.stream()
-                            .map(cronograma -> cronograma.getId())
-                            .collect(Collectors.toSet());
+                    .map(cronograma -> cronograma.getId())
+                    .collect(Collectors.toSet());
 
             String ausentes = idsUnicos.stream()
-                            .filter(id -> !encontrados.contains(id))
-                            .map(String::valueOf)
-                            .collect(Collectors.joining(", "));
+                    .filter(id -> !encontrados.contains(id))
+                    .map(String::valueOf)
+                    .collect(Collectors.joining(", "));
 
             throw new CronogramaNaoEncontradoException("Os seguintes cronogramas não existem: " + ausentes + ".");
         }

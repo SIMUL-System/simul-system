@@ -11,15 +11,22 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** Implementação de HistoricoNotificacaoService (até 3 tentativas, 5 minutos entre elas). */
+/**
+ * Implementação de HistoricoNotificacaoService (até 3 tentativas, 5 minutos entre elas).
+ * Reservas que ficaram PENDENTE por mais de 10 minutos também voltam para o reenvio.
+ */
 @Service
 public class HistoricoNotificacaoServiceImpl
         implements HistoricoNotificacaoService {
     private static final int LIMITE_TENTATIVAS = 3;
     private static final long INTERVALO_RETRY_MINUTOS = 5;
+
+    /** Uma reserva PENDENTE mais antiga que isso foi abandonada (o processo caiu antes de enviar). */
+    private static final long PENDENTE_ABANDONADO_MINUTOS = 10;
 
     private final HistoricoNotificacaoRepository repository;
 
@@ -126,13 +133,8 @@ public class HistoricoNotificacaoServiceImpl
         historico.setDataEnvio(null);
         historico.setMensagemErro(null);
 
-        /*
-         * Não incrementamos numeroTentativas.
-         *
-         * CANCELADO representa mudança da configuração
-         * atual do usuário/rota, não uma tentativa de
-         * transporte.
-         */
+        // Não conta como tentativa: CANCELADO é mudança na configuração do
+        // usuário ou da rota, não uma falha de envio.
         repository.save(historico);
     }
 
@@ -142,7 +144,13 @@ public class HistoricoNotificacaoServiceImpl
             throw new IllegalArgumentException("A data e hora de referência são obrigatórias.");
         }
 
-        return repository.buscarFalhasElegiveisParaRetry(StatusNotificacao.FALHA, referencia, LIMITE_TENTATIVAS);
+        List<HistoricoNotificacao> elegiveis = new ArrayList<>(
+                repository.buscarFalhasElegiveisParaRetry(StatusNotificacao.FALHA, referencia, LIMITE_TENTATIVAS));
+
+        elegiveis.addAll(repository.buscarPendentesAbandonados(
+                StatusNotificacao.PENDENTE, referencia.minusMinutes(PENDENTE_ABANDONADO_MINUTOS)));
+
+        return elegiveis;
     }
 
     private HistoricoNotificacao buscarPorId(Long historicoId) {
@@ -154,8 +162,8 @@ public class HistoricoNotificacaoServiceImpl
 
     private void incrementarTentativas(HistoricoNotificacao historico) {
         int tentativasAtuais = historico.getNumeroTentativas() == null
-                        ? 0
-                        : historico.getNumeroTentativas();
+                ? 0
+                : historico.getNumeroTentativas();
 
         int novaQuantidade = Math.min(tentativasAtuais + 1, LIMITE_TENTATIVAS);
 

@@ -70,6 +70,7 @@ public class RotaServiceImpl implements RotaService {
     }
 
     @Override
+    @Transactional
     public RotaResponseDTO cadastrarRota(RotaRequestDTO requestDTO) {
         Cidade cidade = cidadeValidation.buscarCidadeExistente(requestDTO.cidadeId());
 
@@ -81,6 +82,7 @@ public class RotaServiceImpl implements RotaService {
     }
 
     @Override
+    @Transactional
     public AreaAtendidaResponseDTO cadastrarAreaAtendida(AreaAtendidaRequestDTO requestDTO) {
         Rota rota = rotaValidation.buscarRotaExistente(requestDTO.rotaId());
 
@@ -97,6 +99,7 @@ public class RotaServiceImpl implements RotaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<AreaAtendidaResponseDTO> listarAreasAtendidas(Long cidadeId) {
         List<AreaAtendida> areas = cidadeId == null
                 ? areaAtendidaRepository.findAll()
@@ -109,6 +112,7 @@ public class RotaServiceImpl implements RotaService {
     }
 
     @Override
+    @Transactional
     public AreaAtendidaResponseDTO atualizarAreaAtendida(Long id, AreaAtendidaRequestDTO requestDTO) {
         AreaAtendida areaAtendida = areaAtendidaValidation.buscarPorId(id);
 
@@ -147,6 +151,7 @@ public class RotaServiceImpl implements RotaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<AreaDisponivelResponseDTO> listarAreasDisponiveis() {
         return areaAtendidaRepository
                 .listarDeRotasAtivas()
@@ -156,6 +161,7 @@ public class RotaServiceImpl implements RotaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ConsultaColetaResponseDTO consultarPorCidadeEBairro(String cidade, String bairro) {
         AreaAtendida areaAtendida = areaAtendidaValidation.buscarAreaAtendidaComRotaAtiva(cidade, bairro);
 
@@ -165,6 +171,7 @@ public class RotaServiceImpl implements RotaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<RotaResponseDTO> listarRotas(Long cidadeId) {
         List<Rota> rotas = cidadeId == null
                 ? rotaRepository.findAll()
@@ -177,6 +184,7 @@ public class RotaServiceImpl implements RotaService {
     }
 
     @Override
+    @Transactional
     public RotaResponseDTO atualizarRota(Long id, RotaRequestDTO requestDTO) {
         Rota rota = rotaValidation.buscarRotaExistente(id);
 
@@ -195,6 +203,7 @@ public class RotaServiceImpl implements RotaService {
     }
 
     @Override
+    @Transactional
     public RotaResponseDTO alterarStatus(Long id, boolean ativo) {
         Rota rota = rotaValidation.buscarRotaExistente(id);
 

@@ -13,7 +13,8 @@ public interface AreaAtendidaRepository
         extends JpaRepository<AreaAtendida, Long> {
 
     /** Área do bairro pelo nome da cidade, só se a rota estiver ativa. */
-    Optional<AreaAtendida> findByCidade_NomeIgnoreCaseAndBairroIgnoreCaseAndRota_AtivoTrue(String cidade, String bairro);
+    Optional<AreaAtendida> findByCidade_NomeIgnoreCaseAndBairroIgnoreCaseAndRota_AtivoTrue(
+            String cidade, String bairro);
 
     /** Área de um bairro da cidade, qualquer que seja a rota. */
     Optional<AreaAtendida> findByCidade_IdAndBairroIgnoreCase(Long cidadeId, String bairro);

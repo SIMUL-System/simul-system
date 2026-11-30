@@ -29,6 +29,6 @@ public interface HistoricoNotificacaoService {
     /** Marca como CANCELADO (a configuração do usuário mudou). */
     void marcarComoCancelado(Long historicoId);
 
-    /** Falhas prontas para nova tentativa. */
+    /** Falhas prontas para nova tentativa e reservas PENDENTE abandonadas há mais de 10 minutos. */
     List<HistoricoNotificacao> buscarFalhasElegiveisParaRetry(LocalDateTime referencia);
 }

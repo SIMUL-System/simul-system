@@ -55,6 +55,7 @@ public class CronogramaServiceImpl implements CronogramaService {
     }
 
     @Override
+    @Transactional
     public CronogramaResponseDTO cadastrar(CronogramaRequestDTO requestDTO) {
         Rota rota = rotaValidation.buscarRotaExistente(requestDTO.rotaId());
 
@@ -71,18 +72,24 @@ public class CronogramaServiceImpl implements CronogramaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CronogramaResponseDTO> listar(Long cidadeId) {
         List<Cronograma> cronogramas = cidadeId == null
                 ? cronogramaRepository.findAllByOrderByRotaIdAscDiaSemanaAsc()
                 : cronogramaRepository.findByRota_Cidade_IdOrderByRotaIdAscDiaSemanaAsc(cidadeId);
 
+        // O banco ordena o dia pelo nome (DOMINGO, QUARTA...); aqui vale a ordem da semana.
         return cronogramas
                 .stream()
+                .sorted(Comparator
+                        .comparing((Cronograma cronograma) -> cronograma.getRota().getId())
+                        .thenComparing(ORDEM_DA_SEMANA))
                 .map(cronogramaMapper::toResponseDTO)
                 .toList();
     }
 
     @Override
+    @Transactional
     public CronogramaResponseDTO atualizar(Long id, CronogramaRequestDTO requestDTO) {
         Cronograma cronograma = cronogramaValidation.buscarCronogramaExistente(id);
 
@@ -235,6 +242,7 @@ public class CronogramaServiceImpl implements CronogramaService {
     }
 
     @Override
+    @Transactional
     public CronogramaResponseDTO alterarStatus(Long id, boolean ativo) {
         Cronograma cronograma = cronogramaValidation.buscarCronogramaExistente(id);
 
@@ -251,6 +259,7 @@ public class CronogramaServiceImpl implements CronogramaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Cronograma> buscarAtivosPorRota(Long rotaId) {
         rotaValidation.buscarRotaExistente(rotaId);
 
@@ -262,12 +271,35 @@ public class CronogramaServiceImpl implements CronogramaService {
     }
 
     @Override
-    public Optional<LocalDateTime> buscarColetaNoHorario(Long rotaId, LocalDateTime dataHora) {
-        return buscarCronogramaDaColeta(rotaId, dataHora)
-                .map(cronograma -> dataHora.truncatedTo(ChronoUnit.MINUTES));
+    @Transactional(readOnly = true)
+    public Optional<LocalDateTime> buscarColetaNoIntervalo(
+            Long rotaId, LocalDateTime inicioExclusivo, LocalDateTime fimInclusivo) {
+        if (inicioExclusivo == null || fimInclusivo == null) {
+            throw new IllegalArgumentException("O intervalo da busca de coletas é obrigatório.");
+        }
+
+        LocalDateTime inicio = inicioExclusivo.truncatedTo(ChronoUnit.MINUTES);
+        LocalDateTime fim = fimInclusivo.truncatedTo(ChronoUnit.MINUTES);
+
+        if (!fim.isAfter(inicio)) {
+            return Optional.empty();
+        }
+
+        List<Cronograma> ativos = buscarAtivosPorRota(rotaId);
+
+        // Monta o início de cada coleta nos dias do intervalo (no máximo dois, na
+        // virada da meia-noite) e fica com a primeira que cai dentro dele.
+        return inicio.toLocalDate()
+                .datesUntil(fim.toLocalDate().plusDays(1))
+                .flatMap(dia -> ativos.stream()
+                        .filter(cronograma -> converterDiaSemana(cronograma.getDiaSemana()) == dia.getDayOfWeek())
+                        .map(cronograma -> dia.atTime(cronograma.horarioReferencia().truncatedTo(ChronoUnit.MINUTES))))
+                .filter(inicioDaColeta -> inicioDaColeta.isAfter(inicio) && !inicioDaColeta.isAfter(fim))
+                .min(Comparator.naturalOrder());
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Cronograma> buscarCronogramaDaColeta(Long rotaId, LocalDateTime dataHora) {
         if (dataHora == null) {
             throw new IllegalArgumentException("A data e hora da coleta são obrigatórias.");

@@ -18,15 +18,28 @@ function webPushSuportado() {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 }
 
-/** GET /api/notificacoes/push/public-key */
+/** GET /api/notificacoes/push/public-key: { disponivel, publicKey }. */
 async function obterChavePublicaVapid() {
   const resposta = await apiRequest('/api/notificacoes/push/public-key')
 
-  if (!resposta?.publicKey) {
-    throw new Error('O servidor não retornou a chave pública VAPID.')
+  if (resposta?.disponivel === false || !resposta?.publicKey) {
+    throw new Error('As notificações do navegador estão desligadas no servidor no momento.')
   }
 
   return resposta.publicKey
+}
+
+/**
+ * O servidor está com o Web Push configurado (chaves VAPID)? Se a consulta
+ * falhar, considera indisponível: o lembrete por e-mail continua valendo.
+ */
+async function webPushDisponivelNoServidor() {
+  try {
+    const resposta = await apiRequest('/api/notificacoes/push/public-key')
+    return resposta?.disponivel !== false && Boolean(resposta?.publicKey)
+  } catch {
+    return false
+  }
 }
 
 /** Registra o public/sw.js, que exibe as notificações. */
@@ -178,4 +191,10 @@ async function desativarWebPush() {
   await subscription.unsubscribe()
 }
 
-export { ativarWebPush, desativarWebPush, obterSubscriptionAtual, webPushSuportado }
+export {
+  ativarWebPush,
+  desativarWebPush,
+  obterSubscriptionAtual,
+  webPushDisponivelNoServidor,
+  webPushSuportado,
+}

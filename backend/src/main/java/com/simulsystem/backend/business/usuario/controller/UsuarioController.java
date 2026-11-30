@@ -80,7 +80,8 @@ public class UsuarioController {
         return ResponseEntity.ok(
                 Map.of(
                         "mensagem",
-                        "Se existir uma conta associada a este e-mail e ela ainda precisar de confirmação, enviaremos uma nova mensagem."
+                        "Se existir uma conta associada a este e-mail e ela ainda precisar de confirmação, "
+                                + "enviaremos uma nova mensagem."
                 )
         );
     }
@@ -95,7 +96,8 @@ public class UsuarioController {
         return ResponseEntity.ok(
                 Map.of(
                         "mensagem",
-                        "Se existir uma conta associada a este e-mail, enviaremos as instruções para redefinir a senha."
+                        "Se existir uma conta associada a este e-mail, "
+                                + "enviaremos as instruções para redefinir a senha."
                 )
         );
     }

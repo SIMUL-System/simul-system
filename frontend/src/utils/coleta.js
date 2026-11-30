@@ -89,7 +89,7 @@ export function temHorario(cronograma) {
 }
 
 /** Turno da coleta; registros antigos sem turno: deduzido do horário. */
-export function turnoDaColeta(cronograma) {
+function turnoDaColeta(cronograma) {
   if (cronograma?.turno) {
     return cronograma.turno
   }
@@ -104,7 +104,7 @@ export function turnoDaColeta(cronograma) {
  * operadora: { inicio: '19:00', fim: '04:00' } ou null quando não há.
  * É um horário aproximado: o exato varia por rua.
  */
-export function faixaDoTurno(turno, faixa) {
+function faixaDoTurno(turno, faixa) {
   if (!faixa) return null
 
   const chave = turno === 'DIURNO' ? 'diurno' : turno === 'NOTURNO' ? 'noturno' : null

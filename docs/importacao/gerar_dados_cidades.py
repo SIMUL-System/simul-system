@@ -7,7 +7,7 @@ import os
 import re
 
 # Uso: python3 gerar_dados_cidades.py <pasta com o zip extraído> <raiz do repositório>
-# A pasta deve conter Goiania/goiania.json (extraído do PDF), Trindade/Trindade.txt;
+# A pasta deve conter fontes/goiania.json (extraído do PDF) e fontes/trindade.txt;
 # Aparecida e Senador Canedo estão transcritos em dados_fontes.py.
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
@@ -21,7 +21,7 @@ REPO = sys.argv[2] if len(sys.argv) > 2 else os.path.join(AQUI, '..', '..')
 SAIDA_SQL = REPO + '/backend/src/main/resources/db/migration/V5__dados_das_cidades.sql'
 SAIDA_MD = REPO + '/docs/levantamento-dados-municipais.md'
 
-# Grafias já corretas no banco (V15) que a imagem de Senador Canedo traz com erro.
+# Grafias que a imagem de Senador Canedo traz com erro, corrigidas na carga (V5).
 CORRECOES_SC = {
     'Bairro São Fransciso II': 'Bairro São Francisco II',
     'Bairro das Industrias': 'Bairro das Indústrias',

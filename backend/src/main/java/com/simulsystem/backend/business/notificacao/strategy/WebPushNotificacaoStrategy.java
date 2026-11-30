@@ -5,10 +5,14 @@ import com.simulsystem.backend.business.notificacao.model.PushSubscription;
 import com.simulsystem.backend.business.notificacao.repository.PushSubscriptionRepository;
 import com.simulsystem.backend.business.usuario.model.Usuario;
 import com.simulsystem.backend.business.usuario.service.UsuarioService;
+import com.simulsystem.backend.core.config.WebPushConfigurado;
 
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.PushService;
 import org.apache.http.HttpResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -16,10 +20,18 @@ import java.util.List;
 /**
  * Canal complementar: notificação do navegador (Web Push com chaves VAPID).
  * Envia para todos os navegadores inscritos do usuário; basta um aceitar
- * para o envio contar como realizado.
+ * para o envio contar como realizado. Só existe quando as chaves VAPID estão
+ * configuradas (WebPushConfigurado); sem elas, o canal fica indisponível.
  */
 @Component
+@Conditional(WebPushConfigurado.class)
 public class WebPushNotificacaoStrategy implements NotificacaoStrategy {
+
+    private static final Logger LOG = LoggerFactory.getLogger(WebPushNotificacaoStrategy.class);
+
+    /** Respostas do serviço de push que significam "esta inscrição não existe mais". */
+    private static final int HTTP_NAO_ENCONTRADO = 404;
+    private static final int HTTP_EXPIRADO = 410;
 
     private final PushService pushService;
     private final UsuarioService usuarioService;
@@ -61,6 +73,12 @@ public class WebPushNotificacaoStrategy implements NotificacaoStrategy {
 
                 if (status >= 200 && status < 300) {
                     envioRealizado = true;
+                } else if (status == HTTP_NAO_ENCONTRADO || status == HTTP_EXPIRADO) {
+                    // O navegador cancelou a inscrição (ou ela expirou): apaga para não falhar de novo.
+                    pushSubscriptionRepository.delete(inscricao);
+                    LOG.info("Inscrição de navegador {} removida: o serviço de push respondeu HTTP {}.",
+                            inscricao.getId(), status);
+                    ultimoErro = new IllegalStateException("A inscrição do navegador expirou (HTTP " + status + ").");
                 } else {
                     ultimoErro = new IllegalStateException(
                             "Falha no Web Push. HTTP " + status + " - " + resposta.getStatusLine().getReasonPhrase());

@@ -17,8 +17,7 @@ import java.time.temporal.ChronoUnit;
 @ConditionalOnProperty(
         prefix = "simul.notificacao.scheduler",
         name = "enabled",
-        havingValue = "true",
-        matchIfMissing = true
+        havingValue = "true"
 )
 public class NotificacaoScheduler {
 
@@ -32,11 +31,16 @@ public class NotificacaoScheduler {
         this.clock = clock;
     }
 
-    /** Roda um ciclo com o minuto atual (sem segundos) como referência. */
+    /**
+     * Roda um ciclo com o minuto atual (sem segundos) como referência.
+     * O Spring usa uma única thread: se um ciclo passar de um minuto, os minutos
+     * seguintes são pulados. A janela de recuperação da DecisaoNotificacaoService
+     * cobre esse atraso.
+     */
     @Scheduled(cron = "${simul.notificacao.scheduler.cron}", zone = "${simul.time-zone}")
     public void executar() {
         LocalDateTime referencia = LocalDateTime.now(clock)
-                        .truncatedTo(ChronoUnit.MINUTES);
+                .truncatedTo(ChronoUnit.MINUTES);
 
         LOGGER.debug("Iniciando ciclo de notificações. referencia={}", referencia);
 

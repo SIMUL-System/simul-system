@@ -39,8 +39,8 @@ public class ProcessamentoNotificacaoLoteServiceImpl
                 processamentoNotificacaoService.processar(preferencia, referencia);
             } catch (RuntimeException exception) {
                 Long preferenciaId = preferencia != null
-                                ? preferencia.getId()
-                                : null;
+                        ? preferencia.getId()
+                        : null;
 
                 LOGGER.error("Falha ao processar preferência de notificação id={}.", preferenciaId, exception);
             }

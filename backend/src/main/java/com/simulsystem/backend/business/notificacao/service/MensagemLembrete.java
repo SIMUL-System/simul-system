@@ -7,7 +7,6 @@ import com.simulsystem.backend.business.cronograma.service.CronogramaService;
 import com.simulsystem.backend.business.rota.model.Rota;
 import com.simulsystem.backend.business.rota.model.TipoColeta;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -33,12 +32,6 @@ public class MensagemLembrete {
 
     private final CronogramaService cronogramaService;
 
-    /** Sem acesso aos cronogramas: toda coleta é tratada como de horário conhecido. */
-    public MensagemLembrete() {
-        this(null);
-    }
-
-    @Autowired
     public MensagemLembrete(CronogramaService cronogramaService) {
         this.cronogramaService = cronogramaService;
     }
@@ -46,11 +39,6 @@ public class MensagemLembrete {
     /** Assunto do e-mail e título da notificação do navegador. */
     public String assunto() {
         return "SIMUL - Lembrete de coleta";
-    }
-
-    /** Corpo do lembrete para uma rota de coleta seletiva com horário conhecido. */
-    public String texto(String nomeUsuario, String nomeRota, LocalDateTime dataHoraColeta) {
-        return montar(nomeUsuario, nomeRota, TipoColeta.SELETIVA, dataHoraColeta, null);
     }
 
     /** Corpo do lembrete conforme o tipo da rota e a coleta (horário ou só turno). */
@@ -61,7 +49,7 @@ public class MensagemLembrete {
     }
 
     private Optional<Cronograma> buscarColeta(Rota rota, LocalDateTime dataHoraColeta) {
-        if (cronogramaService == null || rota.getId() == null) {
+        if (rota.getId() == null) {
             return Optional.empty();
         }
 

@@ -20,8 +20,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -31,6 +29,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 /**
@@ -42,7 +41,6 @@ import static org.mockito.Mockito.when;
  * Semana de referência: segunda 23/11/2026 a segunda 30/11/2026.
  */
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class DecisaoNotificacaoServiceImplTest {
 
     private static final Long ROTA_ID = 1L;
@@ -66,13 +64,13 @@ class DecisaoNotificacaoServiceImplTest {
     @BeforeEach
     void setUp() {
         CronogramaServiceImpl cronogramaService = new CronogramaServiceImpl(
-                        cronogramaRepository,
-                        cronogramaMapper,
-                        cronogramaValidation,
-                        rotaValidation
-                );
+                cronogramaRepository,
+                cronogramaMapper,
+                cronogramaValidation,
+                rotaValidation
+        );
 
-        service = new DecisaoNotificacaoServiceImpl(cronogramaService, new CalculoNotificacaoServiceImpl());
+        service = new DecisaoNotificacaoServiceImpl(cronogramaService, new CalculoNotificacaoServiceImpl(), 15);
 
         Rota rota = new Rota();
         rota.setId(ROTA_ID);
@@ -85,7 +83,8 @@ class DecisaoNotificacaoServiceImplTest {
         area.setRota(rota);
         preferencia.setAreaAtendida(area);
 
-        when(cronogramaRepository.findByRotaIdAndAtivoTrue(ROTA_ID))
+        // Rota padrão dos testes; os testes de erro de entrada nem chegam a consultá-la.
+        lenient().when(cronogramaRepository.findByRotaIdAndAtivoTrue(ROTA_ID))
                 .thenReturn(List.of(
                         criarCronograma(DiaSemana.SEGUNDA),
                         criarCronograma(DiaSemana.QUARTA),
@@ -127,9 +126,10 @@ class DecisaoNotificacaoServiceImplTest {
 
     @ParameterizedTest(name = "antecedência {0} h, referência {1} → sem lembrete")
     @CsvSource({
-            // um minuto antes e um minuto depois do horário do lembrete
+            // um minuto antes do horário do lembrete
             "12, 2026-11-24T18:59",
-            "12, 2026-11-24T19:01",
+            // 15 minutos depois: limite exclusivo da janela de recuperação
+            "12, 2026-11-24T19:15",
             // dia sem coleta (terça) com antecedência 0
             "0,  2026-11-24T07:00",
             // 24 h antes de terça (sem coleta)
@@ -143,6 +143,28 @@ class DecisaoNotificacaoServiceImplTest {
         assertTrue(resultado.isEmpty());
     }
 
+    /**
+     * Minuto perdido: o lembrete de quarta 07:00 (12 h antes) vencia às 19:00 de
+     * terça. A janela (alvo − 15 min, alvo] recupera nos ciclos das 19:01 às 19:14.
+     */
+    @ParameterizedTest(name = "referência {0} ainda recupera o lembrete")
+    @CsvSource({
+            "2026-11-24T19:01",
+            "2026-11-24T19:14"
+    })
+    void deveRecuperarLembreteDeMinutoNaoProcessado(LocalDateTime referencia) {
+        preferencia.setAntecedenciaHoras(12);
+
+        assertEquals(Optional.of(LocalDateTime.of(2026, 11, 25, 7, 0)),
+                service.buscarColetaParaLembrete(preferencia, referencia));
+    }
+
+    @Test
+    void naoDeveAceitarJanelaDeRecuperacaoMenorQueUmMinuto() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new DecisaoNotificacaoServiceImpl(null, new CalculoNotificacaoServiceImpl(), 0));
+    }
+
     @Test
     void naoDeveRetornarColetaQuandoRotaNaoTiverCronogramaAtivo() {
         when(cronogramaRepository.findByRotaIdAndAtivoTrue(ROTA_ID))
@@ -151,9 +173,9 @@ class DecisaoNotificacaoServiceImplTest {
         preferencia.setAntecedenciaHoras(0);
 
         Optional<LocalDateTime> resultado = service.buscarColetaParaLembrete(
-                        preferencia,
-                        LocalDateTime.of(2026, 11, 23, 7, 0)
-                );
+                preferencia,
+                LocalDateTime.of(2026, 11, 23, 7, 0)
+        );
 
         assertTrue(resultado.isEmpty());
     }

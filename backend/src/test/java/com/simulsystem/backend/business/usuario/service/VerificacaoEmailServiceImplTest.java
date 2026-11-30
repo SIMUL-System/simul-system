@@ -8,7 +8,9 @@ import com.simulsystem.backend.business.usuario.repository.TokenVerificacaoEmail
 import com.simulsystem.backend.business.usuario.repository.UsuarioRepository;
 import com.simulsystem.backend.business.usuario.validation.UsuarioValidation;
 import com.simulsystem.backend.core.config.LinkFrontend;
+import com.simulsystem.backend.core.exception.EnvioEmailException;
 import com.simulsystem.backend.core.security.CriptografiaDados;
+import com.simulsystem.backend.core.security.LimiteTentativas;
 import com.simulsystem.backend.core.security.TokenSeguro;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -23,11 +25,14 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -62,7 +67,8 @@ class VerificacaoEmailServiceImplTest {
                 new LinkFrontend("http://localhost:5173"),
                 clock,
                 24,
-                new CriptografiaDados("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="));
+                new CriptografiaDados("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+                new LimiteTentativas(clock));
     }
 
     @Test
@@ -133,5 +139,34 @@ class VerificacaoEmailServiceImplTest {
         token.setUtilizado(utilizado);
         token.setDataExpiracao(LocalDateTime.of(2026, 11, 25, 12, 0));
         return token;
+    }
+
+    @Test
+    void deveLimitarOsReenviosATresPorHora() {
+        when(usuarioRepository.findByEmailHash(any())).thenReturn(Optional.of(contaNaoConfirmada()));
+
+        for (int pedido = 0; pedido < 4; pedido++) {
+            service.reenviarVerificacao("morador@simul.local");
+        }
+
+        verify(emailNotificacaoStrategy, times(3)).enviar(any(), any(), any());
+    }
+
+    @Test
+    void naoDeveRevelarFalhaDoProvedorNoReenvio() {
+        when(usuarioRepository.findByEmailHash(any())).thenReturn(Optional.of(contaNaoConfirmada()));
+        doThrow(new EnvioEmailException("provedor fora do ar"))
+                .when(emailNotificacaoStrategy).enviar(any(), any(), any());
+
+        assertDoesNotThrow(() -> service.reenviarVerificacao("morador@simul.local"));
+    }
+
+    private Usuario contaNaoConfirmada() {
+        Usuario usuario = new Usuario();
+        usuario.setId(9L);
+        usuario.setNome("Morador");
+        usuario.setEmail("morador@simul.local");
+        usuario.setEmailVerificado(false);
+        return usuario;
     }
 }

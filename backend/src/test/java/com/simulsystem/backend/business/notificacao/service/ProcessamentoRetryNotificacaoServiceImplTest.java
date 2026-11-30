@@ -1,5 +1,6 @@
 package com.simulsystem.backend.business.notificacao.service;
 
+import com.simulsystem.backend.business.cronograma.service.CronogramaService;
 import com.simulsystem.backend.business.notificacao.model.CanalNotificacao;
 import com.simulsystem.backend.business.notificacao.model.HistoricoNotificacao;
 import com.simulsystem.backend.business.notificacao.model.StatusNotificacao;
@@ -41,7 +42,10 @@ class ProcessamentoRetryNotificacaoServiceImplTest {
                         historicoNotificacaoService,
                         envioNotificacaoService,
                         preferenciaNotificacaoService,
-                        new MensagemLembrete());
+                        new MensagemLembrete(mock(CronogramaService.class)));
+
+        // Os dois canais existem no servidor (o caso sem chaves VAPID tem teste próprio).
+        lenient().when(envioNotificacaoService.canalDisponivel(any())).thenReturn(true);
 
         referencia = LocalDateTime.of(2026, 8, 17, 16, 5);
     }
@@ -91,7 +95,7 @@ class ProcessamentoRetryNotificacaoServiceImplTest {
         verify(historicoNotificacaoService)
                 .marcarComoCancelado(1L);
 
-        verifyNoInteractions(envioNotificacaoService);
+        verify(envioNotificacaoService, never()).enviar(any(), any(), any(), any());
 
         verify(historicoNotificacaoService, never())
                 .marcarComoEnviado(anyLong(), any(LocalDateTime.class));
@@ -197,7 +201,7 @@ class ProcessamentoRetryNotificacaoServiceImplTest {
         service.processar(referencia);
 
         verify(historicoNotificacaoService).marcarComoCancelado(6L);
-        verifyNoInteractions(envioNotificacaoService);
+        verify(envioNotificacaoService, never()).enviar(any(), any(), any(), any());
     }
 
     private HistoricoNotificacao criarHistoricoEmail(Long id) {
@@ -229,5 +233,20 @@ class ProcessamentoRetryNotificacaoServiceImplTest {
         historico.setProximaTentativa(LocalDateTime.of(2026, 8, 17, 16, 5));
 
         return historico;
+    }
+
+    @Test
+    void deveCancelarReenvioDeWebPushQuandoOServidorNaoTemChavesVapid() {
+        HistoricoNotificacao historico = criarHistoricoEmail(7L);
+        historico.setCanal(CanalNotificacao.WEB_PUSH);
+
+        when(historicoNotificacaoService.buscarFalhasElegiveisParaRetry(referencia)).thenReturn(List.of(historico));
+        when(envioNotificacaoService.canalDisponivel(CanalNotificacao.WEB_PUSH)).thenReturn(false);
+
+        service.processar(referencia);
+
+        verify(historicoNotificacaoService).marcarComoCancelado(7L);
+        verify(envioNotificacaoService, never()).enviar(any(), any(), any(), any());
+        verifyNoInteractions(preferenciaNotificacaoService);
     }
 }

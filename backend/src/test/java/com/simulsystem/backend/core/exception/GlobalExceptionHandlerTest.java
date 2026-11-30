@@ -1,10 +1,12 @@
 package com.simulsystem.backend.core.exception;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class GlobalExceptionHandlerTest {
 
@@ -48,5 +50,24 @@ class GlobalExceptionHandlerTest {
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), problem.getStatus());
         assertEquals("Não foi possível enviar o e-mail agora. Tente novamente em alguns minutos.", problem.getDetail());
+    }
+
+    @Test
+    void deveTransformarViolacaoDeRestricaoDoBancoEmConflictSemExporORegistro() {
+        ProblemDetail problem = handler.handleConflitoDeDados(new DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"uk_usuarios_email_hash\""));
+
+        assertEquals(HttpStatus.CONFLICT.value(), problem.getStatus());
+        assertEquals("Conflito de dados", problem.getTitle());
+        assertFalse(problem.getDetail().contains("uk_usuarios_email_hash"));
+    }
+
+    @Test
+    void deveTransformarMuitasTentativasEm429() {
+        ProblemDetail problem = handler.handleMuitasTentativas(
+                new MuitasTentativasException("Muitas tentativas de login com este e-mail."));
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS.value(), problem.getStatus());
+        assertEquals("Muitas tentativas", problem.getTitle());
     }
 }

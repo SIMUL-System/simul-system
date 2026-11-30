@@ -15,6 +15,7 @@ import com.simulsystem.backend.business.usuario.repository.TokenRecuperacaoSenha
 import com.simulsystem.backend.business.usuario.repository.TokenVerificacaoEmailRepository;
 import com.simulsystem.backend.business.usuario.repository.UsuarioRepository;
 import com.simulsystem.backend.business.usuario.service.UsuarioService;
+import com.simulsystem.backend.business.usuario.validation.UsuarioValidation;
 import com.simulsystem.backend.core.exception.ExclusaoNaoPermitidaException;
 import com.simulsystem.backend.core.exception.SenhaIncorretaException;
 
@@ -93,7 +94,7 @@ public class PrivacidadeServiceImpl implements PrivacidadeService {
                 .toList();
 
         List<DadosLembreteDTO> lembretes = historicoRepository
-                .findTop200ByUsuarioIdOrderByDataHoraColetaDesc(usuario.getId())
+                .findByUsuarioIdOrderByDataHoraColetaDesc(usuario.getId())
                 .stream()
                 .map(this::converterLembrete)
                 .toList();
@@ -114,7 +115,8 @@ public class PrivacidadeServiceImpl implements PrivacidadeService {
             );
         }
 
-        if (senha == null || !passwordEncoder.matches(senha, usuario.getSenha())) {
+        // Senha acima de 72 bytes nunca confere (e o BCrypt recusaria com erro).
+        if (!UsuarioValidation.senhaCabeNoBcrypt(senha) || !passwordEncoder.matches(senha, usuario.getSenha())) {
             throw new SenhaIncorretaException("Senha incorreta. A conta não foi excluída.");
         }
 

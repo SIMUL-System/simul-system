@@ -8,20 +8,31 @@ import com.simulsystem.backend.business.usuario.repository.TokenVerificacaoEmail
 import com.simulsystem.backend.business.usuario.repository.UsuarioRepository;
 import com.simulsystem.backend.business.usuario.validation.UsuarioValidation;
 import com.simulsystem.backend.core.config.LinkFrontend;
+import com.simulsystem.backend.core.exception.EnvioEmailException;
 import com.simulsystem.backend.core.security.CriptografiaDados;
+import com.simulsystem.backend.core.security.LimiteTentativas;
 import com.simulsystem.backend.core.security.TokenSeguro;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
 /** Implementação de VerificacaoEmailService. */
 @Service
 public class VerificacaoEmailServiceImpl implements VerificacaoEmailService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(VerificacaoEmailServiceImpl.class);
+
+    /** Reenvios do link de confirmação por e-mail, no máximo 3 por hora. */
+    private static final int MAXIMO_REENVIOS = 3;
+    private static final Duration JANELA_REENVIOS = Duration.ofHours(1);
 
     private final TokenVerificacaoEmailRepository tokenRepository;
     private final UsuarioRepository usuarioRepository;
@@ -32,6 +43,7 @@ public class VerificacaoEmailServiceImpl implements VerificacaoEmailService {
     private final Clock clock;
     private final long expiracaoHoras;
     private final CriptografiaDados criptografia;
+    private final LimiteTentativas limiteTentativas;
 
     public VerificacaoEmailServiceImpl(
             TokenVerificacaoEmailRepository tokenRepository,
@@ -42,8 +54,10 @@ public class VerificacaoEmailServiceImpl implements VerificacaoEmailService {
             LinkFrontend linkFrontend,
             Clock clock,
             @Value("${simul.email-verification.expiration-hours:24}") long expiracaoHoras,
-            CriptografiaDados criptografia) {
+            CriptografiaDados criptografia,
+            LimiteTentativas limiteTentativas) {
         this.criptografia = criptografia;
+        this.limiteTentativas = limiteTentativas;
         this.tokenRepository = tokenRepository;
         this.usuarioRepository = usuarioRepository;
         this.usuarioValidation = usuarioValidation;
@@ -130,9 +144,27 @@ public class VerificacaoEmailServiceImpl implements VerificacaoEmailService {
             return;
         }
 
-        usuarioRepository.findByEmailHash(criptografia.indiceEmail(email))
-                .filter(usuario -> !usuarioValidation.emailJaVerificado(usuario))
-                .ifPresent(this::enviarVerificacao);
+        String indiceEmail = criptografia.indiceEmail(email);
+
+        // Acima do limite, não envia nada; a resposta ao cliente continua neutra.
+        if (!limiteTentativas.permitir("reenvio:" + indiceEmail, MAXIMO_REENVIOS, JANELA_REENVIOS)) {
+            return;
+        }
+
+        Optional<Usuario> usuario = usuarioRepository.findByEmailHash(indiceEmail)
+                .filter(encontrado -> !usuarioValidation.emailJaVerificado(encontrado));
+
+        if (usuario.isEmpty()) {
+            return;
+        }
+
+        // Falha do provedor fica no log: um erro só para contas existentes
+        // revelaria quais e-mails estão cadastrados.
+        try {
+            enviarVerificacao(usuario.get());
+        } catch (EnvioEmailException exception) {
+            LOG.warn("Reenvio da confirmação da conta {} não foi feito.", usuario.get().getId(), exception);
+        }
     }
 
     private String criarMensagem(Usuario usuario, String link) {

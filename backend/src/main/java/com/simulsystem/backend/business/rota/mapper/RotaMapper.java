@@ -53,15 +53,15 @@ public class RotaMapper {
             List<Cronograma> cronogramas
     ) {
         List<CronogramaResumoDTO> cronogramasResumo = cronogramas.stream()
-                        .map(cronograma ->
-                                new CronogramaResumoDTO(
-                                        cronograma.getDiaSemana(),
-                                        cronograma.getHorarioInicio(),
-                                        cronograma.getHorarioFim(),
-                                        cronograma.getTurno()
-                                )
+                .map(cronograma ->
+                        new CronogramaResumoDTO(
+                                cronograma.getDiaSemana(),
+                                cronograma.getHorarioInicio(),
+                                cronograma.getHorarioFim(),
+                                cronograma.getTurno()
                         )
-                        .toList();
+                )
+                .toList();
 
         return new ConsultaColetaResponseDTO(
                 areaAtendida.getNomeCidade(),

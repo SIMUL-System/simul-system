@@ -19,25 +19,21 @@ class CalculoNotificacaoServiceImplTest {
 
     @Test
     void deveLancarExcecaoQuandoAntecedenciaForNula() {
-        LocalDateTime proximaColeta = LocalDateTime.of(2026, 8, 17, 19, 0);
+        LocalDateTime referencia = LocalDateTime.of(2026, 8, 17, 19, 0);
 
         assertThrows(
                 IllegalArgumentException.class,
-                () ->
-                        calculoNotificacaoService
-                                .calcularHorarioColetaAlvo(proximaColeta, null)
+                () -> calculoNotificacaoService.calcularHorarioColetaAlvo(referencia, null)
         );
     }
 
     @Test
     void deveLancarExcecaoQuandoAntecedenciaForNegativa() {
-        LocalDateTime proximaColeta = LocalDateTime.of(2026, 8, 17, 19, 0);
+        LocalDateTime referencia = LocalDateTime.of(2026, 8, 17, 19, 0);
 
         assertThrows(
                 IllegalArgumentException.class,
-                () ->
-                        calculoNotificacaoService
-                                .calcularHorarioColetaAlvo(proximaColeta, -1)
+                () -> calculoNotificacaoService.calcularHorarioColetaAlvo(referencia, -1)
         );
     }
 
@@ -55,15 +51,6 @@ class CalculoNotificacaoServiceImplTest {
                         .calcularHorarioColetaAlvo(LocalDateTime.of(2026, 11, 23, 4, 0, 59), 3);
 
         assertEquals(LocalDateTime.of(2026, 11, 23, 7, 0), resultado);
-    }
-
-    @Test
-    void deveLancarErroQuandoAntecedenciaDaColetaAlvoForNegativa() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> calculoNotificacaoService
-                        .calcularHorarioColetaAlvo(LocalDateTime.of(2026, 11, 23, 7, 0), -1)
-        );
     }
 
     @Test

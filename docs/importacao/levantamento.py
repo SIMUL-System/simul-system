@@ -63,7 +63,7 @@ def ler_trindade():
             'Quinta-feira': 'QUINTA', 'Sexta-feira': 'SEXTA', 'Sábado-feira': 'SABADO'}
     grupos = []
     dia = turno = None
-    for linha in open('Trindade/Trindade.txt', encoding='utf-8'):
+    for linha in open('fontes/trindade.txt', encoding='utf-8'):
         linha = linha.strip()
         if not linha:
             continue
@@ -85,7 +85,7 @@ def ler_goiania():
             'Terça, Quinta e Sábado': ['TERCA', 'QUINTA', 'SABADO'], 'Diário': DIARIO}
     turnos = {'Diurno': 'DIURNO', 'Noturno': 'NOTURNO', '': 'NAO_INFORMADO'}
     grupos = []
-    for nome, _fo, _to, fs, ts, _pag, _y in json.load(open('Goiania/goiania.json')):
+    for nome, _fo, _to, fs, ts, _pag, _y in json.load(open('fontes/goiania.json', encoding='utf-8')):
         grupos.append((freq[fs], turnos[ts], [nome], fs, ts))
     return grupos
 

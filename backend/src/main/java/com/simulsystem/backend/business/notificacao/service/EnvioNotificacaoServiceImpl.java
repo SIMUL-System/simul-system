@@ -32,4 +32,9 @@ public class EnvioNotificacaoServiceImpl implements EnvioNotificacaoService {
 
         estrategia.enviar(destinatario, assunto, mensagem);
     }
+
+    @Override
+    public boolean canalDisponivel(CanalNotificacao canal) {
+        return canal != null && estrategias.containsKey(canal);
+    }
 }

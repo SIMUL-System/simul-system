@@ -13,9 +13,11 @@ import com.simulsystem.backend.core.exception.CredenciaisInvalidasException;
 import com.simulsystem.backend.core.exception.EmailJaCadastradoException;
 import com.simulsystem.backend.core.exception.EmailNaoVerificadoException;
 import com.simulsystem.backend.core.exception.EnvioEmailException;
+import com.simulsystem.backend.core.exception.MuitasTentativasException;
 import com.simulsystem.backend.core.exception.UsuarioNaoEncontradoException;
 import com.simulsystem.backend.core.security.CriptografiaDados;
 import com.simulsystem.backend.core.security.JwtService;
+import com.simulsystem.backend.core.security.LimiteTentativas;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +30,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Clock;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -60,6 +63,8 @@ class UsuarioServiceImplTest {
 
     private final CriptografiaDados criptografia = new CriptografiaDados("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
 
+    private final LimiteTentativas limiteTentativas = new LimiteTentativas(Clock.systemUTC());
+
     private UsuarioServiceImpl usuarioService;
 
     @BeforeEach
@@ -72,7 +77,8 @@ class UsuarioServiceImplTest {
                         authenticationManager,
                         jwtService,
                         verificacaoEmailService,
-                        criptografia
+                        criptografia,
+                        limiteTentativas
                 );
     }
 
@@ -318,5 +324,32 @@ class UsuarioServiceImplTest {
 
         assertEquals(7L, resposta.id());
         verify(usuarioRepository).save(usuario);
+    }
+
+    @Test
+    void deveBloquearLoginDepoisDeCincoSenhasErradas() {
+        LoginRequestDTO requestDTO = new LoginRequestDTO("usuario@simul.local", "senha-incorreta");
+
+        when(authenticationManager.authenticate(any(Authentication.class))).thenThrow(
+                new BadCredentialsException("Bad credentials")
+        );
+
+        for (int tentativa = 0; tentativa < 5; tentativa++) {
+            assertThrows(CredenciaisInvalidasException.class, () -> usuarioService.autenticar(requestDTO));
+        }
+
+        // A sexta tentativa nem chega a conferir a senha.
+        assertThrows(MuitasTentativasException.class, () -> usuarioService.autenticar(requestDTO));
+        verify(authenticationManager, times(5)).authenticate(any(Authentication.class));
+    }
+
+    @Test
+    void deveRecusarSenhaAcimaDe72BytesSemChamarOBcrypt() {
+        // 40 caracteres acentuados = 80 bytes em UTF-8.
+        LoginRequestDTO requestDTO = new LoginRequestDTO("usuario@simul.local", "é".repeat(40));
+
+        assertThrows(CredenciaisInvalidasException.class, () -> usuarioService.autenticar(requestDTO));
+
+        verifyNoInteractions(authenticationManager);
     }
 }

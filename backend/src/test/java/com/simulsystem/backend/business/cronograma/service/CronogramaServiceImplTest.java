@@ -53,19 +53,16 @@ class CronogramaServiceImplTest {
         // 19/08/2026 é quarta-feira; cronograma de quarta às 19:00
         LocalDateTime dataHora = LocalDateTime.of(2026, 8, 19, 19, 0);
 
-        Optional<LocalDateTime> resultado = cronogramaService.buscarColetaNoHorario(ROTA_ID, dataHora);
+        Optional<LocalDateTime> resultado = noMinuto(dataHora);
 
         assertEquals(Optional.of(dataHora), resultado);
     }
 
     @Test
-    void deveIgnorarSegundosAoBuscarColetaNoHorario() {
+    void deveIgnorarSegundosAoBuscarColetaNoMinuto() {
         configurarCronogramasPadrao();
 
-        Optional<LocalDateTime> resultado = cronogramaService.buscarColetaNoHorario(
-                        ROTA_ID,
-                        LocalDateTime.of(2026, 8, 19, 19, 0, 42)
-                );
+        Optional<LocalDateTime> resultado = noMinuto(LocalDateTime.of(2026, 8, 19, 19, 0, 42));
 
         assertEquals(Optional.of(LocalDateTime.of(2026, 8, 19, 19, 0)), resultado);
     }
@@ -75,10 +72,7 @@ class CronogramaServiceImplTest {
         configurarCronogramasPadrao();
 
         // 18/08/2026 é terça-feira: sem cronograma
-        Optional<LocalDateTime> resultado = cronogramaService.buscarColetaNoHorario(
-                        ROTA_ID,
-                        LocalDateTime.of(2026, 8, 18, 19, 0)
-                );
+        Optional<LocalDateTime> resultado = noMinuto(LocalDateTime.of(2026, 8, 18, 19, 0));
 
         assertTrue(resultado.isEmpty());
     }
@@ -87,17 +81,15 @@ class CronogramaServiceImplTest {
     void naoDeveRetornarColetaEmHorarioDiferenteDoInicio() {
         configurarCronogramasPadrao();
 
-        Optional<LocalDateTime> resultado = cronogramaService.buscarColetaNoHorario(
-                        ROTA_ID,
-                        LocalDateTime.of(2026, 8, 19, 19, 1)
-                );
+        Optional<LocalDateTime> resultado = noMinuto(LocalDateTime.of(2026, 8, 19, 19, 1));
 
         assertTrue(resultado.isEmpty());
     }
 
     @Test
     void deveLancarErroQuandoDataHoraDaBuscaForNula() {
-        assertThrows(IllegalArgumentException.class, () -> cronogramaService.buscarColetaNoHorario(ROTA_ID, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> cronogramaService.buscarColetaNoIntervalo(ROTA_ID, null, null));
     }
 
     @Test
@@ -111,15 +103,15 @@ class CronogramaServiceImplTest {
 
         // 19/08/2026 quarta: o turno noturno começa (referência) às 18:00
         LocalDateTime quarta18h = LocalDateTime.of(2026, 8, 19, 18, 0);
-        assertEquals(Optional.of(quarta18h), cronogramaService.buscarColetaNoHorario(ROTA_ID, quarta18h));
+        assertEquals(Optional.of(quarta18h), noMinuto(quarta18h));
         assertEquals(Optional.of(quartaNoturna), cronogramaService.buscarCronogramaDaColeta(ROTA_ID, quarta18h));
 
         // 20/08/2026 quinta: diurno às 06:00
         LocalDateTime quinta6h = LocalDateTime.of(2026, 8, 20, 6, 0);
-        assertEquals(Optional.of(quinta6h), cronogramaService.buscarColetaNoHorario(ROTA_ID, quinta6h));
+        assertEquals(Optional.of(quinta6h), noMinuto(quinta6h));
 
         // Nenhum horário inventado: 19:00 de quarta não é coleta.
-        assertTrue(cronogramaService.buscarColetaNoHorario(ROTA_ID, LocalDateTime.of(2026, 8, 19, 19, 0)).isEmpty());
+        assertTrue(noMinuto(LocalDateTime.of(2026, 8, 19, 19, 0)).isEmpty());
     }
 
     @Test
@@ -138,8 +130,8 @@ class CronogramaServiceImplTest {
 
         // Goiânia: turno noturno começa às 19:00 (faixa da operadora), não às 18:00.
         LocalDateTime quarta19h = LocalDateTime.of(2026, 8, 19, 19, 0);
-        assertEquals(Optional.of(quarta19h), cronogramaService.buscarColetaNoHorario(ROTA_ID, quarta19h));
-        assertTrue(cronogramaService.buscarColetaNoHorario(ROTA_ID, LocalDateTime.of(2026, 8, 19, 18, 0)).isEmpty());
+        assertEquals(Optional.of(quarta19h), noMinuto(quarta19h));
+        assertTrue(noMinuto(LocalDateTime.of(2026, 8, 19, 18, 0)).isEmpty());
     }
 
     @Test
@@ -156,6 +148,37 @@ class CronogramaServiceImplTest {
                 cronogramaService.buscarCronogramaDaColeta(ROTA_ID, LocalDateTime.of(2026, 8, 17, 6, 0)));
         assertEquals(Optional.of(noturna),
                 cronogramaService.buscarCronogramaDaColeta(ROTA_ID, LocalDateTime.of(2026, 8, 17, 18, 0)));
+    }
+
+    @Test
+    void deveEncontrarColetaDentroDaJanelaDeRecuperacao() {
+        configurarCronogramasPadrao();
+
+        // Janela de 15 minutos terminando às 19:10 de quarta: a coleta das 19:00 está dentro.
+        assertEquals(Optional.of(LocalDateTime.of(2026, 8, 19, 19, 0)),
+                cronogramaService.buscarColetaNoIntervalo(
+                        ROTA_ID, LocalDateTime.of(2026, 8, 19, 18, 55), LocalDateTime.of(2026, 8, 19, 19, 10)));
+
+        // O início da janela é exclusivo: (19:00, 19:15] já não inclui a coleta.
+        assertTrue(cronogramaService.buscarColetaNoIntervalo(
+                ROTA_ID, LocalDateTime.of(2026, 8, 19, 19, 0), LocalDateTime.of(2026, 8, 19, 19, 15)).isEmpty());
+    }
+
+    @Test
+    void deveEncontrarColetaDepoisDaMeiaNoiteQuandoAJanelaViraODia() {
+        Cronograma quintaMadrugada = criarCronograma(DiaSemana.QUINTA, LocalTime.of(0, 5), LocalTime.of(4, 0));
+
+        when(cronogramaRepository.findByRotaIdAndAtivoTrue(ROTA_ID)).thenReturn(List.of(quintaMadrugada));
+
+        // De quarta 23:55 a quinta 00:10 (20/08/2026 é quinta-feira).
+        assertEquals(Optional.of(LocalDateTime.of(2026, 8, 20, 0, 5)),
+                cronogramaService.buscarColetaNoIntervalo(
+                        ROTA_ID, LocalDateTime.of(2026, 8, 19, 23, 55), LocalDateTime.of(2026, 8, 20, 0, 10)));
+    }
+
+    /** Busca exata no minuto: intervalo de um minuto terminando em dataHora. */
+    private Optional<LocalDateTime> noMinuto(LocalDateTime dataHora) {
+        return cronogramaService.buscarColetaNoIntervalo(ROTA_ID, dataHora.minusMinutes(1), dataHora);
     }
 
     private void configurarCronogramasPadrao() {

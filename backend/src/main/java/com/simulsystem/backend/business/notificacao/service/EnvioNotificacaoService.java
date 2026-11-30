@@ -11,4 +11,10 @@ public interface EnvioNotificacaoService {
      * @throws IllegalArgumentException quando não existe estratégia para o canal
      */
     void enviar(CanalNotificacao canal, String destinatario, String assunto, String mensagem);
+
+    /**
+     * O canal está configurado neste servidor? O e-mail sempre está; o Web Push
+     * só quando as chaves VAPID foram informadas.
+     */
+    boolean canalDisponivel(CanalNotificacao canal);
 }

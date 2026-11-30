@@ -34,4 +34,8 @@ EXPOSE 8080
 # por falta de memória. Pode ser ajustado pela variável JAVA_OPTS.
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=70 -XX:+UseSerialGC"
 
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
+# Fuso da JVM igual ao do SIMUL: as datas de criação e atualização gravadas
+# pelas entidades usam o relógio padrão da JVM, que no container seria UTC
+# (3 horas à frente dos horários de coleta). Fica fora do JAVA_OPTS para não
+# se perder se essa variável for redefinida na Render.
+ENTRYPOINT ["sh", "-c", "exec java -Duser.timezone=${SIMUL_TIME_ZONE:-America/Sao_Paulo} $JAVA_OPTS -jar app.jar"]

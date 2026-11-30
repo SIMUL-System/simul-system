@@ -1,6 +1,9 @@
 package com.simulsystem.backend.core.security;
 
+import com.simulsystem.backend.business.cronograma.controller.CronogramaController;
+import com.simulsystem.backend.business.cronograma.service.CronogramaService;
 import com.simulsystem.backend.business.rota.controller.ConsultaRotaController;
+import com.simulsystem.backend.business.rota.controller.RotaController;
 import com.simulsystem.backend.business.rota.service.RotaService;
 import com.simulsystem.backend.business.usuario.controller.AdminUsuarioController;
 import com.simulsystem.backend.business.usuario.controller.UsuarioController;
@@ -30,17 +33,26 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * Regras de acesso HTTP do SecurityConfig: rotas públicas, 401 sem token,
+ * 403 para usuário comum no painel e escrita administrativa bloqueada antes
+ * de chegar ao service.
+ */
 @WebMvcTest(controllers = {
         ConsultaRotaController.class,
         UsuarioController.class,
-        AdminUsuarioController.class
+        AdminUsuarioController.class,
+        RotaController.class,
+        CronogramaController.class
 })
 @Import({
         SecurityConfig.class,
@@ -63,6 +75,9 @@ class SecurityHttpTest {
 
     @MockitoBean
     private RecuperacaoSenhaService recuperacaoSenhaService;
+
+    @MockitoBean
+    private CronogramaService cronogramaService;
 
     @MockitoBean
     private UserDetailsService userDetailsService;
@@ -173,6 +188,96 @@ class SecurityHttpTest {
         mockMvc.perform(get("/api/admin/usuarios/verificar-acesso")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer token-admin"))
                 .andExpect(status().isNoContent());
+    }
+
+    /* ---------- escrita administrativa (antiga SecurityUnauthorizedWriteTest) ---------- */
+
+    @Test
+    void visitanteNaoDeveListarRotasAdministrativas() throws Exception {
+        mockMvc.perform(get("/api/admin/rotas"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(rotaService);
+    }
+
+    @Test
+    void visitanteNaoDeveCadastrarRota() throws Exception {
+        mockMvc.perform(post("/api/admin/rotas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Rota não autorizada"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(rotaService);
+    }
+
+    @Test
+    void usuarioComumNaoDeveAlterarRota() throws Exception {
+        configurarUsuarioComum();
+
+        mockMvc.perform(patch("/api/admin/rotas/1/status")
+                        .param("ativo", "false")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer token-usuario"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(rotaService);
+    }
+
+    @Test
+    void usuarioComumNaoDeveCadastrarRota() throws Exception {
+        configurarUsuarioComum();
+
+        mockMvc.perform(post("/api/admin/rotas")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer token-usuario")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Rota invasor"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(rotaService);
+    }
+
+    @Test
+    void usuarioComumNaoDeveCadastrarCronograma() throws Exception {
+        configurarUsuarioComum();
+
+        mockMvc.perform(post("/api/admin/cronogramas")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer token-usuario")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "rotaId": 1,
+                                  "diaSemana": "SEGUNDA",
+                                  "horarioInicio": "19:00:00",
+                                  "horarioFim": "01:00:00"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(cronogramaService);
+    }
+
+    @Test
+    void usuarioComumNaoDeveAlterarStatusCronograma() throws Exception {
+        configurarUsuarioComum();
+
+        mockMvc.perform(patch("/api/admin/cronogramas/1/status")
+                        .param("ativo", "false")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer token-usuario"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(cronogramaService);
+    }
+
+    private void configurarUsuarioComum() {
+        when(jwtDecoder.decode("token-usuario"))
+                .thenReturn(criarJwt("token-usuario", "usuario@simul.local", "USUARIO"));
     }
 
     private Jwt criarJwt(String token, String email, String perfil) {

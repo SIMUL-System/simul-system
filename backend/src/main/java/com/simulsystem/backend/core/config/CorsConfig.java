@@ -23,9 +23,9 @@ public class CorsConfig {
         CorsConfiguration configuration = new CorsConfiguration();
 
         List<String> origins = Arrays.stream(allowedOrigins.split(","))
-                        .map(origin -> origin.trim())
-                        .filter(origin -> !origin.isBlank())
-                        .toList();
+                .map(origin -> origin.trim())
+                .filter(origin -> !origin.isBlank())
+                .toList();
 
         configuration.setAllowedOrigins(origins);
 
