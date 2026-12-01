@@ -1,5 +1,6 @@
 package com.simulsystem.backend;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -14,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles;
  * </ul>
  * Precisa de DB_URL, JWT_SECRET, SIMUL_DADOS_CHAVE e SMTP_FROM definidos.
  */
+@Tag("integracao")
 @SpringBootTest
 @ActiveProfiles("test")
 class ContextoEMigracoesTest {

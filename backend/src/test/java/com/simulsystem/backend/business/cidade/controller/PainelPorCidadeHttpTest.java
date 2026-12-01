@@ -12,6 +12,7 @@ import com.simulsystem.backend.core.security.JwtAccessDeniedHandler;
 import com.simulsystem.backend.core.security.JwtAuthenticationEntryPoint;
 import com.simulsystem.backend.core.security.SecurityConfig;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -40,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Painel admin por cidade: acesso, filtro por cidade e erro de cidade diferente. */
+@Tag("integracao")
 @WebMvcTest(controllers = {CidadeController.class, RotaController.class, CronogramaController.class})
 @Import({SecurityConfig.class, JwtAuthenticationEntryPoint.class, JwtAccessDeniedHandler.class})
 class PainelPorCidadeHttpTest {

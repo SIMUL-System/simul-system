@@ -11,6 +11,7 @@ on:
 
 jobs:
   backend:
+    # Unitários, integração (PostgreSQL abaixo) e testes de sistema (fim a fim).
     name: Back-end (./mvnw clean test)
     runs-on: ubuntu-latest
 
@@ -79,7 +80,7 @@ jobs:
           ./mvnw -B clean test
 
   frontend:
-    name: Front-end (lint + build)
+    name: Front-end (lint + testes + build)
     runs-on: ubuntu-latest
 
     defaults:
@@ -101,4 +102,5 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build

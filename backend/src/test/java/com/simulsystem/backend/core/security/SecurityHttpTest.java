@@ -14,6 +14,7 @@ import com.simulsystem.backend.business.usuario.service.RecuperacaoSenhaService;
 import com.simulsystem.backend.business.usuario.service.UsuarioService;
 import com.simulsystem.backend.business.usuario.service.VerificacaoEmailService;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -47,6 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 403 para usuário comum no painel e escrita administrativa bloqueada antes
  * de chegar ao service.
  */
+@Tag("integracao")
 @WebMvcTest(controllers = {
         ConsultaRotaController.class,
         UsuarioController.class,
