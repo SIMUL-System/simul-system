@@ -44,6 +44,16 @@ public class SecurityConfig {
                         // Saúde do serviço (Health Check da Render e ping externo).
                         .requestMatchers(HttpMethod.GET, "/api/status").permitAll()
 
+                        // Actuator: saúde e informações são públicas (só "UP"/"DOWN";
+                        // os detalhes aparecem apenas para ADMIN). Métricas e qualquer
+                        // outro endpoint do Actuator exigem ADMIN.
+                        .requestMatchers(HttpMethod.GET,
+                                "/actuator/health",
+                                "/actuator/health/**",
+                                "/actuator/info"
+                        ).permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
+
                         // Conta sem login: cadastro, confirmação de e-mail, recuperação
                         // de senha e o próprio login.
                         .requestMatchers(HttpMethod.POST,

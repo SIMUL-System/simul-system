@@ -95,7 +95,8 @@ Todo o painel é **por cidade**: um seletor no topo escolhe a cidade e todas as 
 | Web Push (opcional) | `nl.martijndwars:web-push` com chaves VAPID e Bouncy Castle |
 | Front-end | React 19, Vite 8, React Router 7 |
 | Mapas | Leaflet + React-Leaflet, tiles do OpenStreetMap, Geoman (desenho do contorno) e Nominatim (localizar bairros) |
-| Infra | Docker (back-end), Render (web service + static site), GitHub Actions (CI) |
+| Infra | Docker (back-end e front-end), docker-compose (ambiente local completo), Render com Blueprint `render.yaml` (web service + static site + PostgreSQL), GitHub Actions (CI e backup diário do banco) |
+| Observabilidade | Spring Boot Actuator (health com banco, sondas, métricas), métricas dos lembretes (Micrometer), ID de correlação nos logs |
 
 ---
 
@@ -103,7 +104,11 @@ Todo o painel é **por cidade**: um seletor no topo escolhe a cidade e todas as 
 
 ```text
 simul-system/
-├── .github/workflows/ci.yml      CI: testes do back-end, lint e build do front-end
+├── .github/workflows/ci.yml      CI: testes do back-end, lint, testes e build do front-end
+├── .github/workflows/backup.yml  backup diário do banco da Render (cifrado e testado)
+├── render.yaml                   Blueprint da Render: a infraestrutura como código
+├── docker-compose.yml            banco + back-end + front-end + e-mail de teste com um comando
+├── .env.example                  modelo dos segredos do docker-compose
 ├── .editorconfig                 indentação e fim de linha para todos os editores
 ├── README.md                     esta visão geral
 ├── docs/
@@ -156,10 +161,10 @@ Pré-requisitos: Git, **JDK 21**, **Node 22** e **PostgreSQL**. O passo a passo 
 
 ```bash
 cd backend && ./mvnw clean test        # esperado: BUILD SUCCESS, 0 falhas
-cd frontend && npm run lint && npm run build
+cd frontend && npm test && npm run lint && npm run build
 ```
 
-São 39 classes de teste no back-end (JUnit 5 + Mockito). Elas cobrem o cálculo e o envio dos lembretes, os cronogramas, as rotas, os usuários, a segurança, a LGPD e a carga das cidades. O GitHub Actions roda tudo em cada push para a `main`, com um PostgreSQL temporário, e a Render só publica quando o CI passa. Detalhes em [docs/execucao-e-deploy.md](docs/execucao-e-deploy.md#2-testes-e-integração-contínua).
+São testes unitários (JUnit 5 + Mockito no back-end; `node:test` no front-end), de integração com o PostgreSQL real (tag `integracao`) e de sistema que percorrem a jornada completa do morador e do administrador (tag `sistema`). Eles cobrem o cálculo e o envio dos lembretes, os cronogramas, as rotas, os usuários, a segurança, a LGPD, a observabilidade e a carga das cidades. O GitHub Actions roda tudo em cada push para a `main`, com um PostgreSQL temporário, e a Render só publica quando o CI passa. Detalhes em [docs/execucao-e-deploy.md](docs/execucao-e-deploy.md#2-testes-e-integração-contínua).
 
 ---
 
@@ -182,8 +187,8 @@ Passo a passo e checklist completo em [docs/execucao-e-deploy.md](docs/execucao-
 |---|---|
 | [docs/arquitetura.md](docs/arquitetura.md) | Monólito modular e camadas, como cada fluxo se comporta, lembretes por dentro (janela de recuperação, deduplicação, novas tentativas), segurança e LGPD, front-end e padrões de código |
 | [docs/api.md](docs/api.md) | Todos os endpoints, com método, caminho e perfil de acesso |
-| [docs/banco.md](docs/banco.md) | Migrations V1–V6, regras garantidas pelo PostgreSQL e os dados das quatro cidades |
-| [docs/execucao-e-deploy.md](docs/execucao-e-deploy.md) | Rodar localmente, testes e CI, Render, variáveis de ambiente e problemas comuns |
+| [docs/banco.md](docs/banco.md) | Migrations V1–V6, regras garantidas pelo PostgreSQL, os dados das quatro cidades e o backup |
+| [docs/execucao-e-deploy.md](docs/execucao-e-deploy.md) | Rodar localmente (inclusive com docker-compose), testes e CI, Render e Blueprint, variáveis de ambiente e problemas comuns |
 | [docs/levantamento-dados-municipais.md](docs/levantamento-dados-municipais.md) | Fontes das prefeituras, padrões, inconsistências e pendências |
 | [docs/importacao/LEIAME.md](docs/importacao/LEIAME.md) | Como a V5 foi gerada e como conferir ou refazer a importação |
 

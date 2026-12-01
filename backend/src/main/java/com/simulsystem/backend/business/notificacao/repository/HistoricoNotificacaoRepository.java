@@ -27,6 +27,9 @@ public interface HistoricoNotificacaoRepository
     @EntityGraph(attributePaths = "rota")
     List<HistoricoNotificacao> findByUsuarioIdOrderByDataHoraColetaDesc(Long usuarioId);
 
+    /** Quantos lembretes estão na situação informada (métrica simul.lembretes). */
+    long countByStatus(StatusNotificacao status);
+
     /** Apaga o histórico do usuário (exclusão da conta). */
     void deleteByUsuarioId(Long usuarioId);
 
