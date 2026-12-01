@@ -1,0 +1,129 @@
+name: Backup do banco
+
+# Cópia diária do PostgreSQL de produção (Render).
+# O PostgreSQL gratuito da Render não tem backup automático, então este
+# workflow faz o papel dele:
+#   1. pg_dump (formato custom) do banco de produção;
+#   2. teste de restauração do dump num PostgreSQL temporário, conferindo
+#      as tabelas principais (um backup que não restaura não é backup);
+#   3. criptografia do arquivo (GPG, AES-256) e guarda como artefato.
+#
+# Segredos do repositório (Settings > Secrets and variables > Actions):
+#   RENDER_DB_URL      External Database URL do painel da Render
+#                      (postgresql://usuario:senha@host/banco)
+#   BACKUP_PASSPHRASE  senha da criptografia do arquivo (guardar fora do GitHub)
+#
+# Restauração: docs/banco.md, seção "Backup e restauração".
+
+on:
+  schedule:
+    # 06:17 UTC = 03:17 em Brasília (fora do horário de uso; minuto
+    # quebrado para fugir do pico de agendamentos do GitHub).
+    - cron: "17 6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-banco
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: pg_dump + teste de restauração
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      restauracao:
+        image: postgres:18
+        env:
+          POSTGRES_DB: simul_restauracao
+          POSTGRES_USER: simul
+          POSTGRES_PASSWORD: simul
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U simul -d simul_restauracao"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Cliente do PostgreSQL 18 via Docker (versão padrão dos bancos novos da Render): o pg_dump lê servidores da mesma versão ou mais antigos.
+      PG: docker run --rm --network host -v ${{ github.workspace }}/backup:/backup postgres:18
+
+    steps:
+      - name: Conferir segredos
+        env:
+          RENDER_DB_URL: ${{ secrets.RENDER_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$RENDER_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Cadastre os segredos RENDER_DB_URL e BACKUP_PASSPHRASE."
+            exit 1
+          fi
+
+      - name: Gerar o dump (pg_dump)
+        env:
+          RENDER_DB_URL: ${{ secrets.RENDER_DB_URL }}
+        run: |
+          mkdir -p backup
+          ARQUIVO="simul-$(date -u +%Y%m%dT%H%MZ).dump"
+          echo "ARQUIVO=$ARQUIVO" >> "$GITHUB_ENV"
+          # sslmode=require: a conexão externa da Render exige TLS.
+          $PG pg_dump "${RENDER_DB_URL}?sslmode=require" \
+            --format=custom --no-owner --no-privileges \
+            --file="/backup/$ARQUIVO"
+          ls -lh "backup/$ARQUIVO"
+
+      - name: Testar a restauração
+        run: |
+          $PG pg_restore --no-owner --no-privileges --exit-on-error \
+            --dbname="postgresql://simul:simul@localhost:5433/simul_restauracao" \
+            "/backup/$ARQUIVO"
+
+          # O dump precisa trazer o histórico do Flyway, as cidades, os bairros
+          # e a conta administrativa. Se faltar algo, o workflow falha.
+          $PG psql "postgresql://simul:simul@localhost:5433/simul_restauracao" \
+            -v ON_ERROR_STOP=1 -At -F ' | ' -c "
+              SELECT 'migrations aplicadas', count(*) FROM flyway_schema_history WHERE success
+              UNION ALL SELECT 'cidades', count(*) FROM cidades
+              UNION ALL SELECT 'rotas', count(*) FROM rotas
+              UNION ALL SELECT 'bairros', count(*) FROM areas_atendidas
+              UNION ALL SELECT 'cronogramas', count(*) FROM cronogramas
+              UNION ALL SELECT 'usuarios', count(*) FROM usuarios
+              UNION ALL SELECT 'historico de lembretes', count(*) FROM historico_notificacoes;" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+          $PG psql "postgresql://simul:simul@localhost:5433/simul_restauracao" \
+            -v ON_ERROR_STOP=1 -At -c "
+              DO \$\$
+              BEGIN
+                IF (SELECT count(*) FROM cidades) = 0
+                   OR (SELECT count(*) FROM usuarios WHERE perfil = 'ADMIN') = 0 THEN
+                  RAISE EXCEPTION 'Backup incompleto: faltam cidades ou a conta administrativa';
+                END IF;
+              END \$\$;"
+
+      - name: Criptografar (GPG, AES-256)
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+            --output "backup/$ARQUIVO.gpg" "backup/$ARQUIVO" <<< "$BACKUP_PASSPHRASE"
+          (cd backup && sha256sum "$ARQUIVO.gpg" | tee "$ARQUIVO.gpg.sha256")
+          # O dump aberto nunca sai do runner.
+          sudo rm -f "backup/$ARQUIVO"
+
+      - name: Guardar o backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARQUIVO }}
+          path: |
+            backup/*.gpg
+            backup/*.sha256
+          retention-days: 30
+          if-no-files-found: error

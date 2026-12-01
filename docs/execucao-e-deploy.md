@@ -89,7 +89,25 @@ npm run dev
 
 O Vite encaminha `/api` para `http://localhost:8080`, então **não é preciso** criar `.env.local` no front. Ordem: PostgreSQL → back-end → front-end → navegador.
 
-### 1.6 Atalho de desenvolvimento
+### 1.6 Tudo em contêineres (docker-compose)
+
+Com o Docker instalado, um comando sobe banco, back-end, front-end e um servidor de e-mail de teste:
+
+```bash
+cp .env.example .env          # Windows: copy .env.example .env  — preencha JWT_SECRET e SIMUL_DADOS_CHAVE
+docker compose up --build
+```
+
+| Serviço | Endereço |
+|---|---|
+| Site | http://localhost:3000 |
+| API (saúde) | http://localhost:8080/actuator/health |
+| E-mails enviados (Mailpit) | http://localhost:8025 |
+| PostgreSQL | `localhost:5432`, usuário e senha `simul` |
+
+Os health checks garantem a ordem: banco pronto → back-end saudável → front-end. O Nginx do front encaminha `/api` para o back-end, como a Render faz em produção. Para apagar o banco do compose: `docker compose down -v`.
+
+### 1.7 Atalho de desenvolvimento
 
 Sem e-mail configurado, dá para liberar uma conta manualmente (nunca em produção):
 
@@ -141,13 +159,17 @@ Nenhum segredo real é usado no CI.
 
 ## 3. Deploy na Render
 
+### 3.0 Blueprint (infraestrutura como código)
+
+O [`render.yaml`](../render.yaml) descreve o banco, o back-end e o front-end com todas as configurações abaixo (Docker, health check, deploy só depois do CI, rewrite do SPA, cabeçalhos de segurança e variáveis). Para recriar o ambiente do zero: **Render → New → Blueprint →** este repositório. A Render pede os valores marcados com `sync: false` (segredos e URLs); `JWT_SECRET` é gerado por ela. Os serviços que já existem continuam funcionando com a configuração manual das seções seguintes.
+
 ### 3.1 Back-end (Web Service)
 
 | Configuração | Valor |
 |---|---|
 | Root Directory | `backend` |
 | Runtime | Docker (usa o `backend/Dockerfile`) |
-| Health Check Path | `/api/status` |
+| Health Check Path | `/actuator/health` (confere também o banco; `/api/status` continua para o ping externo) |
 | Auto-Deploy | **After CI Checks Pass** (só publica se o CI passar) |
 
 O Dockerfile compila com JDK 21, executa com JRE 21 **sem root**, limita o heap (`-XX:MaxRAMPercentage=70`, porque a instância gratuita tem 512 MB) e fixa o fuso da JVM em `SIMUL_TIME_ZONE` (padrão `America/Sao_Paulo`), para que as datas de criação gravadas no banco fiquem no mesmo fuso dos horários de coleta.
@@ -203,7 +225,7 @@ O web service gratuito para depois de 15 minutos sem acesso. Enquanto dorme, **o
 
 ### 3.5 Banco gratuito
 
-O PostgreSQL gratuito da Render tem **prazo de expiração**: confira a data no painel e planeje o backup antes da apresentação.
+O PostgreSQL gratuito da Render tem **prazo de expiração** e não tem backup automático. O backup diário está em [banco.md](banco.md#5-backup-e-restauração): cadastre os segredos `RENDER_DB_URL` e `BACKUP_PASSPHRASE` no GitHub e rode o workflow uma vez para conferir.
 
 ---
 
@@ -213,7 +235,7 @@ O PostgreSQL gratuito da Render tem **prazo de expiração**: confira a data no 
 
 | Variável | Obrigatória | Padrão | Uso |
 |---|---|---|---|
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | sim | — | Conexão com o PostgreSQL |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | sim | — | Conexão com o PostgreSQL. Sem `DB_URL`, a URL é montada com `DB_HOST`, `DB_PORT` (5432) e `DB_NAME` (simul), como fazem o `render.yaml` e o docker-compose |
 | `JWT_SECRET` | sim | — | Chave HS256 em Base64 (≥ 256 bits) |
 | `SIMUL_DADOS_CHAVE` | sim | — | Chave (32 bytes em Base64) da criptografia dos e-mails. Nunca troque depois de criar o banco |
 | `JWT_EXPIRATION_SECONDS` | não | `3600` | Validade do token |

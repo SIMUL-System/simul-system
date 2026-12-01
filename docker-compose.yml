@@ -1,0 +1,91 @@
+# SIMUL completo na máquina com um comando:
+#
+#   cp .env.example .env      (Windows: copy .env.example .env) e preencha
+#   docker compose up --build
+#
+#   Site ............ http://localhost:3000
+#   API ............. http://localhost:8080   (saúde: /actuator/health)
+#   E-mails (Mailpit) http://localhost:8025   (todo e-mail enviado aparece aqui)
+#   PostgreSQL ...... localhost:5432          (usuário/senha: simul/simul)
+#
+# A ordem de subida é garantida pelos health checks: banco pronto ->
+# back-end (Flyway cria o esquema) saudável -> front-end.
+
+name: simul
+
+services:
+  banco:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: simul
+      POSTGRES_USER: simul
+      POSTGRES_PASSWORD: simul
+    ports:
+      - "5432:5432"
+    volumes:
+      - dados-banco:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U simul -d simul"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Servidor de e-mail de teste: recebe tudo e mostra numa página web.
+  mailpit:
+    image: axllent/mailpit:latest
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "8025:8025"
+
+  backend:
+    build: ./backend
+    depends_on:
+      banco:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      DB_HOST: banco
+      DB_PORT: "5432"
+      DB_NAME: simul
+      DB_USERNAME: simul
+      DB_PASSWORD: simul
+      # Segredos: vêm do arquivo .env (nunca versionado).
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      SIMUL_DADOS_CHAVE: ${SIMUL_DADOS_CHAVE:?defina SIMUL_DADOS_CHAVE no .env}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_USERNAME: simul
+      SMTP_PASSWORD: simul
+      SMTP_FROM: ${SMTP_FROM:-simul@localhost}
+      NOTIFICACAO_SCHEDULER_ENABLED: "true"
+      SIMUL_FRONTEND_URL: http://localhost:3000
+      SIMUL_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173
+      WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
+      WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
+      WEB_PUSH_VAPID_SUBJECT: ${WEB_PUSH_VAPID_SUBJECT:-}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      # A imagem do JRE não tem curl; o bash consegue abrir a conexão HTTP sozinho.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:3000
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+
+volumes:
+  dados-banco:

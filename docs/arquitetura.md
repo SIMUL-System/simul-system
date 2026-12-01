@@ -227,6 +227,19 @@ No Web Push, o assunto vira o título da notificação e o texto vira o corpo.
 | Cookies | Só armazenamento essencial (sessão, tema, progresso do guia); aviso único na primeira visita |
 | Segurança | E-mail criptografado, senha com BCrypt, HTTPS, sessão de 1 hora |
 
+### 4.2 Observabilidade
+
+| Sinal | Onde | Acesso |
+|---|---|---|
+| Saúde | `GET /actuator/health` (inclui o PostgreSQL); sondas `/actuator/health/liveness` e `/readiness` | Público: só `UP`/`DOWN`. Detalhes (banco, disco) só para ADMIN |
+| Informações | `GET /actuator/info` (nome, descrição, versão do Java) | Público |
+| Métricas | `GET /actuator/metrics` (JVM, HTTP, pool de conexões) e as do SIMUL: `simul.lembretes{situacao}` (contagem do histórico por situação) e `simul.lembretes.ciclo` (tempo de cada ciclo do agendador) | Somente ADMIN (JWT) |
+| Logs | Cada linha leva o ID da requisição (`[X-Request-Id]`), que também volta no cabeçalho da resposta; os ciclos do agendador usam `ciclo-AAAAMMDD-HHMM` | Logs da Render / console |
+
+- O `CorrelacaoRequisicaoFilter` roda antes do Spring Security, reaproveita um `X-Request-Id` válido vindo do proxy (Nginx no docker-compose) e troca valores inválidos, para ninguém injetar texto no log.
+- O SMTP fica fora do health (`management.health.mail.enabled=false`): na Render as portas SMTP são bloqueadas e um provedor de e-mail fora do ar não deve tirar a API do ar.
+- As métricas dos lembretes são lidas do banco, então continuam certas depois de um reinício.
+
 ---
 
 ## 5. Front-end

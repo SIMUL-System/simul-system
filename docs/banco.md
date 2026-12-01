@@ -1,6 +1,6 @@
 # SIMUL — Banco de dados
 
-Regras do Flyway, migrations, restrições garantidas pelo PostgreSQL e os dados que já vêm carregados.
+Regras do Flyway, migrations, restrições garantidas pelo PostgreSQL, os dados que já vêm carregados e o backup.
 
 > Parte da documentação do SIMUL. Visão geral e como rodar: [README](../README.md).
 
@@ -65,3 +65,39 @@ UPDATE usuarios SET perfil = 'ADMIN' WHERE email = 'pessoa@exemplo.com';
 ```
 
 Depois, saia e entre de novo para receber um JWT com o perfil novo.
+
+## 5. Backup e restauração
+
+O PostgreSQL gratuito da Render **não tem backup automático e expira**. O workflow [`.github/workflows/backup.yml`](../.github/workflows/backup.yml) faz o backup:
+
+| Etapa | Como |
+|---|---|
+| Quando | Todo dia às 03:17 (Brasília) e sob demanda (Actions → *Backup do banco* → *Run workflow*) |
+| Cópia | `pg_dump --format=custom` do banco da Render, por conexão TLS (`sslmode=require`) |
+| Teste | O dump é **restaurado** num PostgreSQL temporário e o workflow confere migrations, cidades, rotas, bairros, cronogramas, usuários e a conta administrativa; se faltar algo, falha |
+| Proteção | Arquivo cifrado com GPG (AES-256) e `sha256`; o dump aberto nunca sai do runner |
+| Guarda | Artefato do GitHub Actions por **30 dias** (RPO de até 24 h) |
+
+**Segredos do repositório** (*Settings → Secrets and variables → Actions*):
+
+- `RENDER_DB_URL`: *External Database URL* do painel do banco na Render;
+- `BACKUP_PASSPHRASE`: senha da criptografia. Guarde fora do GitHub, junto com a `SIMUL_DADOS_CHAVE`.
+
+**Restaurar** (baixe o artefato do Actions e descompacte):
+
+```bash
+sha256sum -c simul-AAAAMMDDTHHMMZ.dump.gpg.sha256             # confere se o arquivo está íntegro
+gpg --decrypt simul-AAAAMMDDTHHMMZ.dump.gpg > simul.dump      # pede a BACKUP_PASSPHRASE
+pg_restore --no-owner --no-privileges --clean --if-exists \
+  --dbname "<URL do banco de destino>" simul.dump
+```
+
+- O banco de destino precisa da **mesma `SIMUL_DADOS_CHAVE`** do banco de origem: sem ela os e-mails restaurados não abrem e ninguém entra.
+- Para migrar quando o banco gratuito expirar: crie o banco novo, restaure o último backup e troque as variáveis `DB_*` (ou `DB_URL`) do back-end.
+- O GitHub desliga workflows agendados depois de 60 dias sem atividade no repositório; nesse caso, reative em *Actions*.
+
+Backup manual (por exemplo, antes da apresentação):
+
+```bash
+pg_dump "<External Database URL>?sslmode=require" --format=custom --file simul.dump
+```

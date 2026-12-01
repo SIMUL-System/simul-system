@@ -1,0 +1,113 @@
+# Blueprint da Render: a infraestrutura do SIMUL descrita como código.
+# Render > New > Blueprint > escolher este repositório cria (ou sincroniza)
+# o banco, o back-end e o front-end com as configurações abaixo.
+#
+# Valores marcados com "sync: false" são segredos ou URLs: a Render pede
+# o valor na criação e ele nunca fica no repositório.
+# Referência: https://render.com/docs/blueprint-spec
+
+databases:
+  - name: simul-db
+    databaseName: simul
+    user: simul
+    plan: free
+    # O plano gratuito expira e não tem backup automático:
+    # ver .github/workflows/backup.yml.
+
+services:
+  # ---------------- Back-end: API REST (Spring Boot em Docker) ----------------
+  - type: web
+    name: simul-backend
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    # Health check com o banco: a Render só troca a versão no ar quando a nova responde UP.
+    healthCheckPath: /actuator/health
+    # Só publica depois que o CI (GitHub Actions) passar.
+    autoDeployTrigger: checksPass
+    envVars:
+      # Conexão com o banco acima (a URL JDBC é montada pela aplicação).
+      - key: DB_HOST
+        fromDatabase:
+          name: simul-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: simul-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: simul-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: simul-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: simul-db
+          property: password
+
+      # Chave do JWT gerada pela Render (aleatória, 256 bits em Base64).
+      - key: JWT_SECRET
+        generateValue: true
+      # Chave dos e-mails cifrados: informada pela equipe e guardada fora da
+      # Render. Nunca pode mudar depois do primeiro deploy.
+      - key: SIMUL_DADOS_CHAVE
+        sync: false
+
+      # E-mail pela API HTTPS do Brevo (a Render gratuita bloqueia SMTP).
+      - key: SIMUL_MAIL_PROVEDOR
+        value: brevo
+      - key: BREVO_API_KEY
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+
+      - key: NOTIFICACAO_SCHEDULER_ENABLED
+        value: "true"
+      - key: SIMUL_TIME_ZONE
+        value: America/Sao_Paulo
+
+      # URL pública do front-end (links dos e-mails e CORS).
+      - key: SIMUL_FRONTEND_URL
+        sync: false
+      - key: SIMUL_CORS_ALLOWED_ORIGINS
+        sync: false
+
+      # Web Push (opcional).
+      - key: WEB_PUSH_VAPID_PUBLIC_KEY
+        sync: false
+      - key: WEB_PUSH_VAPID_PRIVATE_KEY
+        sync: false
+      - key: WEB_PUSH_VAPID_SUBJECT
+        sync: false
+
+  # ---------------- Front-end: React (site estático na CDN da Render) ----------------
+  - type: web
+    name: simul-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: checksPass
+    envVars:
+      # URL pública do back-end, gravada no JavaScript no build.
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      # SPA: caminhos sem arquivo (ex.: /login) abrem o index.html.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
