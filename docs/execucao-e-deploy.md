@@ -48,7 +48,7 @@ npx web-push generate-vapid-keys
 
 O pacote `web-push` só é usado para gerar as chaves; ele não entra nas dependências do projeto. Nunca publique a chave privada.
 
-**E-mail local:** use um SMTP de desenvolvimento (Gmail com senha de aplicativo, Mailtrap etc.) ou o Brevo (ver 3.3).
+**E-mail local:** use um SMTP de desenvolvimento (Gmail com senha de aplicativo, Mailtrap etc.). No docker-compose (1.6) o Mailpit já faz esse papel e mostra os e-mails em `localhost:8025`.
 
 ### 1.4 Variáveis do back-end
 
@@ -121,12 +121,12 @@ UPDATE usuarios SET email_verificado = TRUE WHERE email = 'pessoa@exemplo.com';
 
 ### 2.1 Back-end
 
-39 classes de teste (JUnit 5 + Mockito), com 229 métodos de teste (7 deles parametrizados, que rodam com vários valores). Cobrem:
+46 classes de teste (JUnit 5 + Mockito), com 251 métodos de teste (7 deles parametrizados, que rodam com vários valores): 39 classes unitárias, 5 de integração com o PostgreSQL (tag `integracao`) e 2 de sistema, que percorrem a jornada completa do morador e do administrador (tag `sistema`). Cobrem:
 
 - cálculo e decisão do lembrete (inclusive a janela de recuperação de minutos perdidos), histórico, deduplicação, reservas abandonadas, novas tentativas (e-mail e Web Push) e agendador;
 - cronogramas (semana por turno, alteração em massa, validação), rotas, áreas, geometria GeoJSON, cidades e a carga da V5;
 - usuários, login com limite de tentativas, senha acima de 72 bytes, confirmação de e-mail, recuperação de senha, JWT e criptografia do e-mail;
-- privacidade (cópia dos dados e exclusão), "Quem somos" (imagens, links) e envio pelo Brevo;
+- privacidade (cópia dos dados e exclusão), "Quem somos" (imagens, links) e o envio por SMTP (inclusive uma conversa SMTP real com um servidor aberto no próprio teste);
 - segurança HTTP (401/403, perfis, escrita administrativa bloqueada), endereço do Web Push (proteção contra SSRF), CORS e o formato ProblemDetail.
 
 ```bash
@@ -178,7 +178,7 @@ Cadastre as variáveis da seção 4. **Checklist do deploy:**
 
 - [ ] `NOTIFICACAO_SCHEDULER_ENABLED=true` (sem ela nenhum lembrete sai; o log avisa);
 - [ ] `SIMUL_DADOS_CHAVE` cadastrada **antes** do primeiro deploy e guardada em local seguro;
-- [ ] `SIMUL_MAIL_PROVEDOR=brevo` e `BREVO_API_KEY` (3.3);
+- [ ] variáveis `SMTP_*` e `SMTP_FROM` (3.3);
 - [ ] `SIMUL_FRONTEND_URL` e `SIMUL_CORS_ALLOWED_ORIGINS` com a URL do site;
 - [ ] (opcional) as três `WEB_PUSH_VAPID_*`, para a notificação do navegador;
 - [ ] depois do primeiro deploy, **trocar a senha da conta administrativa** pelo "Esqueci minha senha";
@@ -208,16 +208,16 @@ Cadastre `SIMUL_DADOS_CHAVE` no Render **antes do primeiro deploy**: sem ela o s
 - **Rewrite obrigatório:** sem ele, abrir `/login` direto ou recarregar uma página interna mostra "Not Found". A regra só vale quando não existe arquivo no caminho, então CSS, JS e imagens continuam normais.
 - **`VITE_API_URL`:** entra no JavaScript no momento do build. Depois de alterá-la, faça **Save, rebuild, and deploy**.
 
-### 3.3 E-mail na Render (Brevo)
+### 3.3 E-mail na Render (SMTP)
 
-Desde setembro de 2025, os web services **gratuitos** da Render **bloqueiam as portas SMTP** (25, 465 e 587), então o envio pelo Gmail via SMTP não funciona lá. Use a API HTTPS do Brevo (plano gratuito de 300 e-mails por dia):
+O SIMUL envia e-mail por **SMTP** (variáveis `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` e `SMTP_FROM`; com Gmail, use uma senha de aplicativo).
 
-1. Crie a conta em brevo.com.
-2. Em *Senders, Domains & Dedicated IPs*, cadastre e confirme o remetente (o mesmo e-mail de `SMTP_FROM`).
-3. Em *SMTP & API → API Keys*, gere uma chave.
-4. Na Render: `SIMUL_MAIL_PROVEDOR=brevo` e `BREVO_API_KEY=<chave>`.
+**Limitação do plano gratuito:** desde setembro de 2025, os web services **gratuitos** da Render **bloqueiam as portas SMTP** (25, 465 e 587). No plano gratuito, a conexão SMTP esgota o tempo (10 s) e o sistema responde 503 "E-mail não enviado"; os lembretes ficam como FALHA e entram nas novas tentativas. O envio funciona:
 
-Como o remetente é um Gmail enviando por outro serviço, os primeiros e-mails podem cair no **spam**.
+- localmente e no docker-compose (Mailpit);
+- na Render, num plano pago (portas 465 e 587 liberadas).
+
+O Web Push não usa SMTP e funciona no plano gratuito.
 
 ### 3.4 Manter o servidor acordado
 
@@ -239,11 +239,8 @@ O PostgreSQL gratuito da Render tem **prazo de expiração** e não tem backup a
 | `JWT_SECRET` | sim | — | Chave HS256 em Base64 (≥ 256 bits) |
 | `SIMUL_DADOS_CHAVE` | sim | — | Chave (32 bytes em Base64) da criptografia dos e-mails. Nunca troque depois de criar o banco |
 | `JWT_EXPIRATION_SECONDS` | não | `3600` | Validade do token |
-| `SMTP_FROM` | sim | — | Remetente dos e-mails (nos dois provedores) |
-| `SIMUL_MAIL_PROVEDOR` | não (Render: **sim**) | `smtp` | `smtp` ou `brevo` |
-| `BREVO_API_KEY` | com `brevo` | vazio | Chave da API do Brevo |
-| `SIMUL_MAIL_NOME_REMETENTE` | não | `SIMUL` | Nome exibido no e-mail (Brevo) |
-| `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` | com `smtp` | vazio | Servidor SMTP |
+| `SMTP_FROM` | sim | — | Remetente dos e-mails |
+| `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` | sim, para enviar e-mail | vazio | Servidor SMTP (sem eles a aplicação sobe, mas o envio falha com 503) |
 | `SMTP_PORT` | não | `587` | Porta SMTP |
 | `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY`, `WEB_PUSH_VAPID_SUBJECT` | não | vazio | Web Push. Com as três preenchidas, a notificação do navegador fica disponível; sem elas, só o e-mail |
 | `NOTIFICACAO_SCHEDULER_ENABLED` | não (produção: **sim**) | `false` | Liga o envio automático de lembretes |
@@ -274,7 +271,7 @@ O PostgreSQL gratuito da Render tem **prazo de expiração** e não tem backup a
 | `Migration checksum mismatch for migration version N` | Uma migration já aplicada foi editada. Volte o arquivo ao conteúdo original (`git log` / `git checkout <commit> -- <arquivo>`) e crie uma migration nova para a mudança. Use `flyway repair` só se a alteração foi apenas de comentário/formatação e a equipe concordar. |
 | `Validate failed: Migrations have failed validation` / `Detected applied migration not resolved locally` | O banco foi criado com as migrations antigas (V1–V26), antes da consolidação. Recrie o banco uma vez: localmente `DROP DATABASE simul; CREATE DATABASE simul;`; na Render, apague as tabelas (ver 3.1) ou crie um banco novo. O Flyway recria tudo na próxima subida. |
 | `password authentication failed` / `Connection refused` | Confira `DB_*` e se o PostgreSQL está rodando. |
-| E-mail não chega e o console mostra 503 "E-mail não enviado" | Na Render, use o Brevo (3.3). Localmente, confira as variáveis `SMTP_*` e a senha de aplicativo. Olhe também a caixa de spam. |
+| E-mail não chega e o console mostra 503 "E-mail não enviado" | Na Render gratuita, as portas SMTP são bloqueadas (3.3). Localmente, confira as variáveis `SMTP_*` e a senha de aplicativo. Olhe também a caixa de spam. |
 | "Not Found" ao abrir `/login` direto ou ao recarregar | Falta o rewrite do Static Site (3.2). |
 | Primeira requisição demora quase 1 minuto | Servidor gratuito acordando; configure o ping (3.4). |
 | "Sessão encerrada" na tela de login | O JWT venceu (1 hora); entre de novo. |

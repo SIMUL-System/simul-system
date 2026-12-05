@@ -158,7 +158,7 @@ public class GlobalExceptionHandler {
     /** O pedido era válido, mas o provedor de e-mail não respondeu agora. */
     @ExceptionHandler(EnvioEmailException.class)
     public ProblemDetail handleEnvioEmail(EnvioEmailException exception) {
-        // A causa técnica (timeout, chave inválida, porta bloqueada) fica só no log.
+        // A causa técnica (timeout, senha SMTP recusada, porta bloqueada) fica só no log.
         LOG.error("Falha no envio de e-mail: {}", exception.getMessage(), exception);
 
         return criar(HttpStatus.SERVICE_UNAVAILABLE, "E-mail não enviado",

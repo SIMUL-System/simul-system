@@ -57,10 +57,15 @@ services:
       - key: SIMUL_DADOS_CHAVE
         sync: false
 
-      # E-mail pela API HTTPS do Brevo (a Render gratuita bloqueia SMTP).
-      - key: SIMUL_MAIL_PROVEDOR
-        value: brevo
-      - key: BREVO_API_KEY
+      # E-mail por SMTP. Atenção: o plano gratuito da Render bloqueia as
+      # portas SMTP (25, 465 e 587); o envio só funciona num plano pago.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
         sync: false
       - key: SMTP_FROM
         sync: false

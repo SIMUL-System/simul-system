@@ -6,8 +6,8 @@ import com.simulsystem.backend.business.notificacao.model.CanalNotificacao;
 import org.springframework.stereotype.Component;
 
 /**
- * Canal oficial de notificação. O transporte (SMTP ou API do Brevo)
- * fica no EmailGateway, escolhido por configuração.
+ * Canal oficial de notificação. O transporte (SMTP) fica no
+ * EmailGateway, para os testes poderem trocá-lo por um dublê.
  */
 @Component
 public class EmailNotificacaoStrategy implements NotificacaoStrategy {

@@ -91,7 +91,7 @@ Todo o painel é **por cidade**: um seletor no topo escolhe a cidade e todas as 
 | Back-end | Java 21, Spring Boot 4.1 (Web MVC, Security, Data JPA, Validation, Mail, OAuth2 Resource Server), Maven Wrapper, Lombok |
 | Banco | PostgreSQL, migrations com Flyway, Hibernate em modo `validate` |
 | Autenticação | JWT HS256 (sem sessão no servidor), senhas com BCrypt, e-mail cifrado com AES-256-GCM |
-| E-mail | SMTP (local) ou API HTTPS do **Brevo** (produção na Render) |
+| E-mail | SMTP (Spring Mail), configurado pelas variáveis `SMTP_*` |
 | Web Push (opcional) | `nl.martijndwars:web-push` com chaves VAPID e Bouncy Castle |
 | Front-end | React 19, Vite 8, React Router 7 |
 | Mapas | Leaflet + React-Leaflet, tiles do OpenStreetMap, Geoman (desenho do contorno) e Nominatim (localizar bairros) |
@@ -170,7 +170,7 @@ São testes unitários (JUnit 5 + Mockito no back-end; `node:test` no front-end)
 
 ## 8. Deploy
 
-Back-end como **Web Service Docker** e front-end como **Static Site** na Render, com e-mail pelo **Brevo** (a Render gratuita bloqueia as portas SMTP). Antes da apresentação, confira:
+Back-end como **Web Service Docker** e front-end como **Static Site** na Render. O e-mail sai por **SMTP**; no plano gratuito da Render as portas SMTP são bloqueadas, então lá o envio de e-mail só funciona num plano pago (localmente e no docker-compose funciona normalmente). Antes da apresentação, confira:
 
 - `NOTIFICACAO_SCHEDULER_ENABLED=true` (sem ela nenhum lembrete é enviado; o log avisa);
 - `SIMUL_DADOS_CHAVE` cadastrada e guardada em local seguro;

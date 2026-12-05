@@ -17,7 +17,7 @@ Como o sistema é organizado, como cada fluxo se comporta, como os lembretes fun
  API Spring Boot  ──────────────►  PostgreSQL (Flyway)
         │
         ├── Agendador (a cada minuto) ──► lembretes
-        │        ├── EmailGateway ──► SMTP ou API do Brevo
+        │        ├── EmailGateway ──► servidor SMTP
         │        └── Web Push ─────► serviço de push do navegador (VAPID)
         │
         └── Front-end consulta direto o Nominatim (OpenStreetMap) para localizar bairros
@@ -71,7 +71,7 @@ Cada canal é uma `NotificacaoStrategy` (`EmailNotificacaoStrategy`, `WebPushNot
 
 O **Web Push é opcional**: a estratégia e o cliente VAPID só existem quando as três variáveis `WEB_PUSH_VAPID_*` estão preenchidas (`WebPushConfigurado`). Sem elas, a aplicação sobe normalmente, `EnvioNotificacaoService.canalDisponivel(WEB_PUSH)` responde `false`, o ciclo ignora esse canal e a tela "Meus lembretes" mostra a notificação do navegador como desligada no servidor. O e-mail continua funcionando.
 
-O transporte do e-mail também é trocável: a interface `EmailGateway` tem as implementações `SmtpEmailGateway` e `BrevoEmailGateway`, escolhidas pela variável `SIMUL_MAIL_PROVEDOR`.
+O transporte do e-mail fica atrás da interface `EmailGateway`, implementada pelo `SmtpEmailGateway` (Spring Mail). Quem envia não depende do SMTP diretamente, e os testes de sistema trocam o gateway por um dublê para ler os links e os lembretes sem enviar nada.
 
 ---
 

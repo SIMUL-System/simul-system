@@ -206,8 +206,9 @@ function PrivacidadePage() {
             <strong>Render</strong>: hospeda o site e o banco de dados.
           </li>
           <li>
-            <strong>Brevo</strong>: entrega os e-mails de confirmação, de recuperação de senha e os
-            lembretes. Recebe seu nome, seu e-mail e o texto da mensagem.
+            <strong>Provedor de e-mail do SIMUL</strong> (servidor SMTP): entrega os e-mails de
+            confirmação, de recuperação de senha e os lembretes. Recebe seu nome, seu e-mail e o
+            texto da mensagem.
           </li>
           <li>
             <strong>OpenStreetMap</strong>: fornece o mapa e localiza os bairros. Recebe o endereço

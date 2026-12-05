@@ -18,7 +18,9 @@ Base local: `http://localhost:8080`. Erros seguem o formato ProblemDetail (400 d
 
 | Método | Caminho | O que faz |
 |---|---|---|
-| GET | `/api/status` | Verificação de saúde: `{"status":"ok"}` |
+| GET | `/api/status` | Verificação de saúde: `{"status":"ok"}` (usado pelo ping externo) |
+| GET | `/actuator/health` | Saúde com o banco: `{"status":"UP"}`; sondas em `/actuator/health/liveness` e `/readiness`. Detalhes só para ADMIN |
+| GET | `/actuator/info` | Nome e descrição da aplicação e versão do Java |
 | GET | `/api/rotas/areas` | Cidades e bairros de rotas ativas |
 | GET | `/api/rotas/consulta?cidade=&bairro=` | Rota, contorno e horários ativos do bairro |
 | POST | `/api/usuarios` | Cadastro |
@@ -63,6 +65,7 @@ Base local: `http://localhost:8080`. Erros seguem o formato ProblemDetail (400 d
 | PUT | `/api/admin/cronogramas/lote/horario` | Mudar início e fim de várias coletas, ou limpar o horário (tudo ou nada) |
 | PUT | `/api/admin/cronogramas/rota/{rotaId}` | Definir dias e turnos da semana da rota (tudo ou nada) |
 | GET | `/api/admin/usuarios/verificar-acesso` | 204 para ADMIN (usado nos testes de segurança) |
+| GET | `/actuator/metrics` e `/actuator/metrics/{nome}` | Métricas (JVM, HTTP, banco) e as dos lembretes: `simul.lembretes` (por situação) e `simul.lembretes.ciclo` |
 | PUT | `/api/admin/institucional` | Textos do "Quem somos" |
 | POST | `/api/admin/institucional/fotos` | Nova foto da faculdade (multipart: `arquivo`, `legenda`) |
 | PUT / DELETE | `/api/admin/institucional/fotos/{id}` | Trocar a legenda / remover |

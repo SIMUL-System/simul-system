@@ -3,19 +3,17 @@ package com.simulsystem.backend.business.notificacao.email;
 import com.simulsystem.backend.core.exception.EnvioEmailException;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
 /**
- * Envio por SMTP (Gmail, Mailtrap etc.). Continua sendo o padrão para
- * rodar localmente. Na Render gratuita as portas SMTP são bloqueadas:
- * lá use SIMUL_MAIL_PROVEDOR=brevo.
+ * Envio por SMTP (Gmail, Mailtrap, Mailpit etc.), configurado pelas
+ * variáveis SMTP_*. O plano gratuito da Render bloqueia as portas SMTP;
+ * localmente, no docker-compose e num plano pago o envio funciona.
  */
 @Component
-@ConditionalOnProperty(name = "simul.mail.provedor", havingValue = "smtp", matchIfMissing = true)
 public class SmtpEmailGateway implements EmailGateway {
 
     private final JavaMailSender mailSender;
