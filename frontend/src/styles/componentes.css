@@ -170,10 +170,6 @@ select.campo-ds__controle {
   color: var(--brand-blue);
 }
 
-.selo--falha {
-  background: var(--danger-tint);
-  color: var(--danger);
-}
 
 .selo--hoje {
   background: var(--brand-yellow);

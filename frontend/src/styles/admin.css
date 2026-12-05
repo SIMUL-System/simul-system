@@ -290,8 +290,7 @@
   font-weight: 500;
 }
 
-.campos-horario,
-.seletor-dias {
+.campos-horario {
   display: grid;
   gap: var(--space-3);
   margin: 0;
@@ -300,8 +299,7 @@
   min-width: 0;
 }
 
-.campos-horario legend,
-.seletor-dias legend {
+.campos-horario legend {
   margin-bottom: var(--space-2);
   padding: 0;
 }
@@ -310,124 +308,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
-}
-
-.seletor-dias__grade {
-  display: grid;
-  /* Sete dias numa linha quando cabe; em telas estreitas quebra sem ficar menor que 44px. */
-  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-  gap: var(--space-1);
-}
-
-.seletor-dias__dia {
-  min-height: 44px;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.seletor-dias__dia[aria-pressed='true'] {
-  border-color: var(--brand-blue);
-  background: var(--brand-blue);
-  color: var(--on-brand);
-}
-
-.seletor-dias__dia:disabled {
-  border-style: dashed;
-  background: var(--surface-sunken);
-  color: var(--ink-muted);
-  text-decoration: line-through;
-  cursor: not-allowed;
-}
-
-.painel-form select.campo-ds__controle {
-  background: var(--surface-raised);
-  color: var(--ink);
-}
-
-.painel-form__resumo {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--brand-blue-tint);
-  color: var(--ink);
-  font-size: 14px;
-}
-
-.painel-form__acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
-.painel-form__principal {
-  flex-grow: 1;
-}
-
-.campo-ds__rotulo--leve {
-  font-weight: 500;
-}
-
-.campos-horario,
-.seletor-dias {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-.campos-horario legend,
-.seletor-dias legend {
-  margin-bottom: var(--space-2);
-  padding: 0;
-}
-
-.campos-horario__linha {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.seletor-dias__grade {
-  display: grid;
-  /* Sete dias numa linha quando cabe; em telas estreitas quebra sem ficar menor que 44px. */
-  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-  gap: var(--space-1);
-}
-
-.seletor-dias__dia {
-  min-height: 44px;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.seletor-dias__dia[aria-pressed='true'] {
-  border-color: var(--brand-blue);
-  background: var(--brand-blue);
-  color: var(--on-brand);
-}
-
-.seletor-dias__dia:disabled {
-  border-style: dashed;
-  background: var(--surface-sunken);
-  color: var(--ink-muted);
-  text-decoration: line-through;
-  cursor: not-allowed;
 }
 
 /* ---------- Diálogo de confirmação ---------- */
@@ -1637,22 +1517,6 @@
   margin: var(--space-2) 0 0;
   font-size: 14px;
   color: var(--ink-muted);
-}
-
-/* Na semana da rota, os dias ficam do tamanho de um toque confortável. */
-.semana-coleta .seletor-dias__grade {
-  grid-template-columns: repeat(7, minmax(44px, 64px));
-}
-
-.semana-coleta .seletor-dias__dia {
-  min-height: 44px;
-  font-size: 15px;
-}
-
-@media (max-width: 420px) {
-  .semana-coleta .seletor-dias__grade {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
 /* ============================================================

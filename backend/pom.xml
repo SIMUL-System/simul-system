@@ -107,6 +107,15 @@
             <groupId>nl.martijndwars</groupId>
             <artifactId>web-push</artifactId>
             <version>5.1.1</version>
+            <exclusions>
+                <!-- A biblioteca traz o BouncyCastle antigo (jdk15on). O projeto usa o
+                     atual (jdk18on, logo abaixo); ter os dois no classpath duplica as
+                     mesmas classes. -->
+                <exclusion>
+                    <groupId>org.bouncycastle</groupId>
+                    <artifactId>bcprov-jdk15on</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- Provider criptográfico usado pelo Web Push / VAPID -->

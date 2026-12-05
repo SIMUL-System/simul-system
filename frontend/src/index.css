@@ -58,8 +58,7 @@ a:hover {
 }
 
 /* Horários e números alinhados. */
-time,
-.numeros-tabulares {
+time {
   font-variant-numeric: tabular-nums;
 }
 
